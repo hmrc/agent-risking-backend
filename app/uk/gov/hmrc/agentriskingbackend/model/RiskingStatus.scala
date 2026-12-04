@@ -31,9 +31,9 @@ object RiskingStatus:
   given Format[RiskingStatus] = JsonFormatsFactory.makeEnumFormat[RiskingStatus]
 
   extension (riskingStatus: RiskingStatus)
-    def isFinal: Boolean =
+    def isInProgress: Boolean =
       riskingStatus match
-        case Requested => false
-        case SentToMinerva => false
-        case Failure => false
-        case Closed => true
+        case Requested => true
+        case SentToMinerva => true
+        case Failure => true
+        case Closed => false
