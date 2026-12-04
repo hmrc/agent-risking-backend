@@ -14,14 +14,18 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.agentriskingbackend.util
+package uk.gov.hmrc.agentriskingbackend.shared.util
 
-object HyphenTool:
+import play.api.libs.json.Format
+import play.api.libs.json.Reads
+import play.api.libs.json.Writes
 
-  /** Converts a CamelCase string to a hyphen-separated string Example: "SoleTrader" -> "sole-trader"
-    */
-  private[util] def camelCaseToHyphenated(input: String): String = {
-    input.replaceAll("([A-Z])", "-$1")
-      .toLowerCase
-      .stripPrefix("-")
-  }
+import java.time.Instant
+import java.time.LocalDate
+
+/** Date formats for REST data exchange: ISO strings. */
+object DateFormats:
+
+  val instantFormat: Format[Instant] = Format(Reads.DefaultInstantReads, Writes.DefaultInstantWrites)
+
+  val localDateFormat: Format[LocalDate] = Format(Reads.DefaultLocalDateReads, Writes.DefaultLocalDateWrites)

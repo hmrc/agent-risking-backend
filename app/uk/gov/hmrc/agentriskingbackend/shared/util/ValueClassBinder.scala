@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.agentriskingbackend.util
+package uk.gov.hmrc.agentriskingbackend.shared.util
 
 import play.api.libs.json.*
 import play.api.mvc.QueryStringBindable

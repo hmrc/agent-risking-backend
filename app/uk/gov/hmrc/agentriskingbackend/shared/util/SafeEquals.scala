@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.agentriskingbackend.util
+package uk.gov.hmrc.agentriskingbackend.shared.util
 
 import scala.annotation.implicitNotFound
 import scala.annotation.nowarn

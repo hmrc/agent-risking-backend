@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 HM Revenue & Customs
+ * Copyright 2026 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,17 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.agentriskingbackend.util
+package uk.gov.hmrc.agentriskingbackend.model
 
-object EnumExtensions:
-  extension [E <: reflect.Enum](eenum: E)
-    def toStringHyphenated: String = HyphenTool.camelCaseToHyphenated(eenum.toString)
+import play.api.libs.json.Json
+import play.api.libs.json.OFormat
+
+import java.time.LocalDate
+
+final case class EnsureRiskingResponse(
+  riskingDecision: RiskingDecision,
+  riskingSubmissionDueDate: Option[LocalDate]
+)
+
+object EnsureRiskingResponse:
+  given OFormat[EnsureRiskingResponse] = Json.format[EnsureRiskingResponse]

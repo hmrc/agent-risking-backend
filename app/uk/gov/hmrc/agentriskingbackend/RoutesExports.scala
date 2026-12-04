@@ -16,4 +16,6 @@
 
 package uk.gov.hmrc.agentriskingbackend
 
-object RoutesExports
+object RoutesExports:
+
+  export uk.gov.hmrc.agentriskingbackend.shared.Arn
