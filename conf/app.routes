@@ -1,3 +1,3 @@
 # microservice specific routes
 
-POST        /ensure-risking             uk.gov.hmrc.agentriskingbackend.controllers.EnsureRiskingController.run()
+POST        /ensure-risking/:arn        uk.gov.hmrc.agentriskingbackend.controllers.EnsureRiskingController.ensureRisking(arn: Arn)

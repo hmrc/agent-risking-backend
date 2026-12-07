@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 HM Revenue & Customs
+ * Copyright 2025 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,26 +14,14 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.agentriskingbackend.model
+package uk.gov.hmrc.agentriskingbackend.shared.companieshouse
 
 import play.api.libs.json.Format
 import uk.gov.hmrc.agentriskingbackend.shared.util.JsonFormatsFactory
 
-enum RiskingStatus:
+/** Company Registration Number (Crn)
+  */
+final case class Crn(value: String)
 
-  case Requested
-  case SentToMinerva
-  case Failure
-  case Closed
-
-object RiskingStatus:
-
-  given Format[RiskingStatus] = JsonFormatsFactory.makeEnumFormat[RiskingStatus]
-
-  extension (riskingStatus: RiskingStatus)
-    def isInProgress: Boolean =
-      riskingStatus match
-        case Requested => true
-        case SentToMinerva => true
-        case Failure => true
-        case Closed => false
+object Crn:
+  given format: Format[Crn] = JsonFormatsFactory.makeValueClassFormat

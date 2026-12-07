@@ -22,13 +22,14 @@ import org.mongodb.scala.model.IndexModel
 import org.mongodb.scala.model.IndexOptions
 import org.mongodb.scala.model.Indexes
 import play.api.libs.json.OFormat
-import uk.gov.hmrc.agentriskingbackend.model.RiskingCase
-import uk.gov.hmrc.agentriskingbackend.model.RiskingStatus
 import uk.gov.hmrc.agentriskingbackend.repository.Repo.IdExtractor
 import uk.gov.hmrc.agentriskingbackend.repository.Repo.IdString
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepoHelp.given
 import uk.gov.hmrc.agentriskingbackend.shared.Arn
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseId
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseFormat
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.play.json.Codecs
 import uk.gov.hmrc.mongo.play.json.formats.MongoJavatimeFormats
@@ -42,7 +43,7 @@ import scala.concurrent.Future
 final class RiskingCaseRepo @Inject() (
   mongoComponent: MongoComponent
 )(using ec: ExecutionContext)
-extends Repo[RiskingCaseId, RiskingCase](
+extends Repo[RiskingCaseReference, RiskingCase](
   collectionName = RiskingCaseRepo.collectionName,
   mongoComponent = mongoComponent,
   indexes = RiskingCaseRepoHelp.indexes,
@@ -64,19 +65,19 @@ extends Repo[RiskingCaseId, RiskingCase](
 object RiskingCaseRepo:
 
   val collectionName = "risking-case"
-  val mongoFormat: OFormat[RiskingCase] = RiskingCase.makeFormat(using MongoJavatimeFormats.instantFormat, MongoJavatimeFormats.localDateFormat)
+  val mongoFormat: OFormat[RiskingCase] = RiskingCaseFormat.makeFormat(using MongoJavatimeFormats.instantFormat, MongoJavatimeFormats.localDateFormat)
 
 object RiskingCaseRepoHelp:
 
-  given IdString[RiskingCaseId] =
-    new IdString[RiskingCaseId]:
-      override def idString(riskingCaseId: RiskingCaseId): String = riskingCaseId.value
+  given IdString[RiskingCaseReference] =
+    new IdString[RiskingCaseReference]:
+      override def idString(riskingCaseReference: RiskingCaseReference): String = riskingCaseReference.value
 
-  given IdExtractor[RiskingCase, RiskingCaseId] =
-    new IdExtractor[RiskingCase, RiskingCaseId]:
-      override def id(riskingCase: RiskingCase): RiskingCaseId = riskingCase.riskingCaseId
+  given IdExtractor[RiskingCase, RiskingCaseReference] =
+    new IdExtractor[RiskingCase, RiskingCaseReference]:
+      override def id(riskingCase: RiskingCase): RiskingCaseReference = riskingCase.riskingCaseReference
 
-  val isInProgress: Bson = Filters.in(FieldNames.riskingStatus, RiskingStatus.values.filter(_.isInProgress).map(_.toString)*)
+  val isInProgress: Bson = Filters.in(FieldNames.riskingCaseState, RiskingCaseState.values.filter(_.isInProgress).map(_.toString)*)
 
   val indexes: Seq[IndexModel] = Seq(
     IndexModel(

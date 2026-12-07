@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 HM Revenue & Customs
+ * Copyright 2025 HM Revenue & Customs
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,21 +16,12 @@
 
 package uk.gov.hmrc.agentriskingbackend.shared
 
-import org.bson.types.ObjectId
 import play.api.libs.json.Format
-import play.api.mvc.PathBindable
 import uk.gov.hmrc.agentriskingbackend.shared.util.JsonFormatsFactory
-import uk.gov.hmrc.agentriskingbackend.shared.util.ValueClassBinder
 
-import javax.inject.Singleton
+/** Internal User Identifier, which comes from the Retrievals
+  */
+final case class InternalUserId(value: String)
 
-final case class RiskingCaseId(value: String)
-
-object RiskingCaseId:
-
-  given format: Format[RiskingCaseId] = JsonFormatsFactory.makeValueClassFormat
-  given pathBindable: PathBindable[RiskingCaseId] = ValueClassBinder.valueClassBinder[RiskingCaseId](_.value)
-
-@Singleton
-class RiskingCaseIdGenerator:
-  def nextRiskingCaseId(): RiskingCaseId = RiskingCaseId(ObjectId.get().toHexString)
+object InternalUserId:
+  given format: Format[InternalUserId] = JsonFormatsFactory.makeValueClassFormat

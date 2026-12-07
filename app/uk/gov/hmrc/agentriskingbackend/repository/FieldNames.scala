@@ -18,5 +18,6 @@ package uk.gov.hmrc.agentriskingbackend.repository
 
 object FieldNames:
 
+  val _id: String = "_id"
   val arn: String = "arn"
-  val riskingStatus: String = "riskingStatus"
+  val riskingCaseState: String = "riskingCaseState"

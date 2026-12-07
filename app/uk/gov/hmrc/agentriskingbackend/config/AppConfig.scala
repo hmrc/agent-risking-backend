@@ -20,7 +20,14 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import play.api.Configuration
 
+import java.time.ZoneId
+
+object AppConfig:
+  val zoneId: ZoneId = ZoneId.of("Europe/London")
+
 @Singleton
 class AppConfig @Inject() (config: Configuration):
 
   val appName: String = config.get[String]("appName")
+
+  val maxDaysToCompleteCheckAndUpdateDetails: Int = config.get[Int]("max-days-to-complete-check-and-update-details")
