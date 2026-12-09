@@ -98,6 +98,13 @@ extends ControllerSpec:
       expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
     ),
     TestCase(
+      description = "answers not required and creates nothing for an agent with an in progress case that has been sent to minerva",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLlp.afterSentToMinerva),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
+      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLlp.afterSentToMinerva)
+    ),
+    TestCase(
       description = "keeps the seed and answers required for a subsequent time, for an agent who has a seed when ETMP says ACCEPTED",
       riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
       ensureRiskingRequest = tdAll.ensureRiskingRequest.accepted,
