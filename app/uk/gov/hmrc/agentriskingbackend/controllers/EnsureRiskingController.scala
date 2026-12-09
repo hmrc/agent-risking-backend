@@ -27,6 +27,7 @@ import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
 import uk.gov.hmrc.agentriskingbackend.model.EtmpRiskingStatus
 import uk.gov.hmrc.agentriskingbackend.model.RiskingDecision
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState.SentToMinerva
 import uk.gov.hmrc.agentriskingbackend.shared.Arn
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
@@ -38,6 +39,7 @@ import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogger
 import uk.gov.hmrc.agentriskingbackend.util.RiskingSubmissionDueDateHelper
 import uk.gov.hmrc.mongo.MongoUtils.DuplicateKey
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
+import uk.gov.hmrc.agentriskingbackend.shared.util.SafeEquals.===
 
 import java.time.Clock
 import java.time.Instant
@@ -99,9 +101,12 @@ extends BackendController(cc):
     maybeRiskingCaseInProgress: Option[RiskingCase]
   )(using RequestHeader): Future[EnsureRiskingResponse] =
     maybeRiskingCaseInProgress match
+      case Some(riskingCase) if isSentToMinerva(riskingCase) => Future.successful(notRequired)
       case Some(riskingCase) => Future.successful(requiredForSubsequentTime(riskingCase))
       case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn)
       case None => Future.successful(notRequired)
+
+  private def isSentToMinerva(riskingCase: RiskingCase): Boolean = riskingCase.riskingCaseState === SentToMinerva
 
   private def isSelectedForRisking(ensureRiskingRequest: EnsureRiskingRequest): Boolean =
     ensureRiskingRequest.reriskStatus match
