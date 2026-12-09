@@ -1,3 +1,9 @@
 # microservice specific routes
 
 POST        /ensure-risking/:arn        uk.gov.hmrc.agentriskingbackend.controllers.EnsureRiskingController.ensureRisking(arn: Arn)
+
+GET         /risking-case               uk.gov.hmrc.agentriskingbackend.controllers.RiskingCaseController.findRiskingCaseForAgent()
+
+GET         /business-partner-record/utr/:utr        uk.gov.hmrc.agentriskingbackend.controllers.BusinessPartnerRecordController.getBusinessPartnerRecord(utr: Utr)
+
+GET         /individual-provided-details/for-matching-risking-case/:riskingCaseReference        uk.gov.hmrc.agentriskingbackend.controllers.IndividualProvidedDetailsController.findForMatchingWithRiskingCase(riskingCaseReference: RiskingCaseReference)

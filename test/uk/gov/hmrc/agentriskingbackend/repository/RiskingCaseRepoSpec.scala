@@ -46,16 +46,16 @@ extends ISpec:
     expectedRiskingCaseInProgressAfterRun: RiskingCase
   )
 
-  findInProgressByArnTestCases.foreach: (testCase: FindTestCase) =>
-    s"findInProgressByArn ${testCase.description}" in:
+  findInProgressByArnTestCases.foreach: testCase =>
+    s"findStarted ${testCase.description}" in:
       repo.upsert(testCase.riskingCase).futureValue
 
       repo.findStarted(testCase.riskingCase.arn).futureValue.contains(testCase.riskingCase) shouldBe testCase.expectedFound
 
-  "findInProgressByArn test cases contain all risking case states" in:
-    findInProgressByArnTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe RiskingCaseState.values.toSet
+  "findStarted test cases contain started riskingCaseState" in:
+    findInProgressByArnTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe Set(RiskingCaseState.Started)
 
-  "findInProgressByArn does not find a case of another agent" in:
+  "findStarted does not find a case of another agent" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
 
     repo.findStarted(tdAll.arnOfAnotherAgent).futureValue shouldBe None

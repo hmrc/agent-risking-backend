@@ -16,19 +16,26 @@
 
 package uk.gov.hmrc.agentriskingbackend.config
 
-import play.api.inject.Binding
-import play.api.inject.Module as AppModule
-import play.api.Configuration
-import play.api.Environment
+import com.google.inject.AbstractModule
+import com.google.inject.Provides
+import uk.gov.hmrc.auth.core.AuthConnector
+import uk.gov.hmrc.auth.core.AuthorisedFunctions
 
 import java.time.Clock
+import java.time.ZoneOffset
+import javax.inject.Singleton
 
 class Module
-extends AppModule:
+extends AbstractModule:
 
-  override def bindings(
-    environment: Environment,
-    configuration: Configuration
-  ): Seq[Binding[?]] =
-    bind[Clock].toInstance(Clock.systemDefaultZone) :: // inject if current time needs to be controlled in unit tests
-      Nil
+  override def configure(): Unit = bind(classOf[AppConfig]).asEagerSingleton()
+
+  @Provides
+  @Singleton
+  def clock(): Clock = Clock.systemDefaultZone.withZone(ZoneOffset.UTC)
+
+  @Provides
+  @Singleton
+  def authorisedFunctions(ac: AuthConnector): AuthorisedFunctions =
+    new AuthorisedFunctions:
+      override def authConnector: AuthConnector = ac
