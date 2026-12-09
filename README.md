@@ -69,7 +69,7 @@ the [`agent-risking-frontend`](https://github.com/hmrc/agent-risking-frontend) a
 The source code for these shared components is located under:
 
 ```
-app/uk/gov/hmrc/agentrisking/shared
+app/uk/gov/hmrc/agentriskingbackend/shared
 ```
 
 ## Important
