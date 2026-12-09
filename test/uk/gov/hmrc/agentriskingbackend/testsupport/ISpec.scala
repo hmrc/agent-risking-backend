@@ -27,6 +27,9 @@ import play.api.inject.guice.GuiceableModule
 import play.api.test.DefaultTestServerFactory
 import play.api.test.TestServerFactory
 import play.core.server.ServerConfig
+import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReferenceGenerator
 import uk.gov.hmrc.agentriskingbackend.testsupport.RichMatchers
 import uk.gov.hmrc.agentriskingbackend.testsupport.testdata.TdAll
 import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.WireMockSupport
@@ -69,7 +72,11 @@ extends AnyFreeSpecLike,
 
   lazy val overridesModule: AbstractModule =
     new AbstractModule:
-      override def configure(): Unit = bind(classOf[Clock]).toInstance(clock)
+      override def configure(): Unit =
+        bind(classOf[Clock]).toInstance(clock)
+        bind(classOf[RiskingCaseReferenceGenerator]).toInstance(new RiskingCaseReferenceGenerator {
+          override def generateRiskingCaseReference(): RiskingCaseReference = tdAll.nextRiskingCaseReference
+        })
 
   override def fakeApplication(): Application = GuiceApplicationBuilder()
     .overrides(GuiceableModule.fromGuiceModules(Seq(overridesModule)))
@@ -91,6 +98,7 @@ extends AnyFreeSpecLike,
   override def beforeEach(): Unit = {
     super.beforeEach()
     dropDatabase()
+    val _ = app.injector.instanceOf[RiskingCaseRepo].ensureIndexes().futureValue
   }
 
 object ISpec:

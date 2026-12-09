@@ -16,8 +16,9 @@
 
 package uk.gov.hmrc.agentriskingbackend.testsupport.testdata
 
+import uk.gov.hmrc.agentriskingbackend.shared.testdata.TestOnlyData
+
 import java.time.Instant
-import java.time.Instant.now
 
 object TdAll:
 
@@ -26,5 +27,10 @@ object TdAll:
   val tdAll: TdAll = new TdAll {}
 
 trait TdAll
-extends TdRequest:
+extends TestOnlyData,
+  TdRequest,
+  TdRiskingCaseTime,
+  TdRiskingCaseSeed,
+  TdRiskingCaseWithBusinessType,
+  TdEnsureRisking:
   lazy val instant: Instant = now
