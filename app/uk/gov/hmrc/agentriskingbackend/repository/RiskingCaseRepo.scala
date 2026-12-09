@@ -16,7 +16,6 @@
 
 package uk.gov.hmrc.agentriskingbackend.repository
 
-import org.bson.conversions.Bson
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.model.IndexModel
 import org.mongodb.scala.model.IndexOptions
@@ -53,11 +52,11 @@ extends Repo[RiskingCaseReference, RiskingCase](
 
   override lazy val requiresTtlIndex: Boolean = false
 
-  def findInProgressByArn(arn: Arn): Future[Option[RiskingCase]] = collection
+  def findStarted(arn: Arn): Future[Option[RiskingCase]] = collection
     .find(
       filter = Filters.and(
         Filters.eq(FieldNames.arn, arn.value),
-        RiskingCaseRepoHelp.isInProgress
+        Filters.eq(FieldNames.riskingCaseState, RiskingCaseState.Started.toString)
       )
     )
     .headOption()
@@ -77,14 +76,10 @@ object RiskingCaseRepoHelp:
     new IdExtractor[RiskingCase, RiskingCaseReference]:
       override def id(riskingCase: RiskingCase): RiskingCaseReference = riskingCase.riskingCaseReference
 
-  val isInProgress: Bson = Filters.in(FieldNames.riskingCaseState, RiskingCaseState.values.filter(_.isInProgress).map(_.toString)*)
-
   val indexes: Seq[IndexModel] = Seq(
     IndexModel(
       keys = Indexes.ascending(FieldNames.arn),
       indexOptions = IndexOptions()
-        .unique(true)
-        .partialFilterExpression(isInProgress)
-        .name("arn_inProgress_unique")
+        .name("arn_index")
     )
   )

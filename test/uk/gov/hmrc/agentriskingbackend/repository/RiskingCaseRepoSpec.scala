@@ -16,21 +16,17 @@
 
 package uk.gov.hmrc.agentriskingbackend.repository
 
-import com.mongodb.MongoWriteException
 import org.bson.BsonDocument
 import org.bson.BsonType
 import org.bson.conversions.Bson
 import org.mongodb.scala.SingleObservableFuture
 import org.mongodb.scala.model.Filters
-import uk.gov.hmrc.agentriskingbackend.shared.BusinessType
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseWithBusinessType
 import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
 
 import java.time.Instant
 import java.time.ZoneOffset
-import scala.util.Success
 
 class RiskingCaseRepoSpec
 extends ISpec:
@@ -50,11 +46,11 @@ extends ISpec:
     expectedRiskingCaseInProgressAfterRun: RiskingCase
   )
 
-  findInProgressByArnTestCases.foreach: testCase =>
+  findInProgressByArnTestCases.foreach: (testCase: FindTestCase) =>
     s"findInProgressByArn ${testCase.description}" in:
       repo.upsert(testCase.riskingCase).futureValue
 
-      repo.findInProgressByArn(testCase.riskingCase.arn).futureValue.contains(testCase.riskingCase) shouldBe testCase.expectedFound
+      repo.findStarted(testCase.riskingCase.arn).futureValue.contains(testCase.riskingCase) shouldBe testCase.expectedFound
 
   "findInProgressByArn test cases contain all risking case states" in:
     findInProgressByArnTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe RiskingCaseState.values.toSet
@@ -62,37 +58,12 @@ extends ISpec:
   "findInProgressByArn does not find a case of another agent" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
 
-    repo.findInProgressByArn(tdAll.arnOfAnotherAgent).futureValue shouldBe None
+    repo.findStarted(tdAll.arnOfAnotherAgent).futureValue shouldBe None
 
   "findById finds a case by its risking case reference" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
 
     repo.findById(tdAll.riskingCaseReference).futureValue.value shouldBe tdAll.riskingCaseSeed.afterStarted
-
-  upsertTestCases.foreach: testCase =>
-    s"upsert ${testCase.description}" in:
-      repo.upsert(testCase.riskingCase).futureValue
-
-      val nextRiskingCaseSaved: Boolean = repo.upsert(tdAll.nextRiskingCaseSeed.afterStarted).transform(saved => Success(saved.isSuccess)).futureValue
-
-      nextRiskingCaseSaved shouldBe testCase.expectedNextRiskingCaseSaved
-      repo.findInProgressByArn(tdAll.arn).futureValue.value shouldBe testCase.expectedRiskingCaseInProgressAfterRun
-
-  "upsert test cases contain all risking case states" in:
-    upsertTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe RiskingCaseState.values.toSet
-
-  "findInProgressByArn and upsert test cases contain all business types" in:
-    (findInProgressByArnTestCases.map(_.riskingCase) ++ upsertTestCases.map(_.riskingCase))
-      .collect { case riskingCaseWithBusinessType: RiskingCaseWithBusinessType => riskingCaseWithBusinessType.businessType }
-      .toSet shouldBe BusinessType.values.toSet
-
-  "upsert fails with a duplicate key error when the agent already has a case in progress" in:
-    repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
-
-    val throwable: Throwable = repo.upsert(tdAll.nextRiskingCaseSeed.afterStarted).failed.futureValue
-
-    throwable shouldBe a[MongoWriteException]
-    throwable.getMessage should include("E11000 duplicate key error")
 
   "upsert replaces a seed with the case that has a business type, under the same risking case reference" in:
     tdAll.riskingCaseLlp.afterStarted.riskingCaseReference shouldBe tdAll.riskingCaseSeed.afterStarted.riskingCaseReference withClue
@@ -101,15 +72,8 @@ extends ISpec:
 
     repo.upsert(tdAll.riskingCaseLlp.afterStarted).futureValue
 
-    repo.findInProgressByArn(tdAll.arn).futureValue.value shouldBe tdAll.riskingCaseLlp.afterStarted
+    repo.findStarted(tdAll.arn).futureValue.value shouldBe tdAll.riskingCaseLlp.afterStarted
     countWhere(Filters.empty()) shouldBe 1L
-
-  "upsert saves the same case again with a new state" in:
-    repo.upsert(tdAll.riskingCaseLlp.afterStarted).futureValue
-
-    repo.upsert(tdAll.riskingCaseLlp.afterSentForRisking).futureValue
-
-    repo.findInProgressByArn(tdAll.arn).futureValue.value shouldBe tdAll.riskingCaseLlp.afterSentForRisking
 
   "upsert stores the risking case reference as the document id" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
@@ -216,14 +180,14 @@ extends ISpec:
       expectedFound = true
     ),
     FindTestCase(
-      description = "finds a SentForRisking case",
+      description = "does not find a SentForRisking case",
       riskingCase = tdAll.riskingCaseLimitedCompany.afterSentForRisking,
-      expectedFound = true
+      expectedFound = false
     ),
     FindTestCase(
-      description = "finds a SentToMinerva case",
+      description = "does not find a SentToMinerva case",
       riskingCase = tdAll.riskingCaseGeneralPartnership.afterSentToMinerva,
-      expectedFound = true
+      expectedFound = false
     ),
     FindTestCase(
       description = "does not find a RiskingCompleted case",
@@ -234,44 +198,5 @@ extends ISpec:
       description = "does not find an Expired case",
       riskingCase = tdAll.riskingCaseLimitedPartnership.afterExpired,
       expectedFound = false
-    )
-  )
-
-  private lazy val upsertTestCases: Seq[UpsertTestCase] = Seq(
-    UpsertTestCase(
-      description = "refuses a second case for an agent who has a seed",
-      riskingCase = tdAll.riskingCaseSeed.afterStarted,
-      expectedNextRiskingCaseSaved = false,
-      expectedRiskingCaseInProgressAfterRun = tdAll.riskingCaseSeed.afterStarted
-    ),
-    UpsertTestCase(
-      description = "refuses a second case for an agent whose case is Started and has a business type",
-      riskingCase = tdAll.riskingCaseScottishLimitedPartnership.afterStarted,
-      expectedNextRiskingCaseSaved = false,
-      expectedRiskingCaseInProgressAfterRun = tdAll.riskingCaseScottishLimitedPartnership.afterStarted
-    ),
-    UpsertTestCase(
-      description = "refuses a second case for an agent whose case is SentForRisking",
-      riskingCase = tdAll.riskingCaseScottishPartnership.afterSentForRisking,
-      expectedNextRiskingCaseSaved = false,
-      expectedRiskingCaseInProgressAfterRun = tdAll.riskingCaseScottishPartnership.afterSentForRisking
-    ),
-    UpsertTestCase(
-      description = "refuses a second case for an agent whose case is SentToMinerva",
-      riskingCase = tdAll.riskingCaseSoleTrader.afterSentToMinerva,
-      expectedNextRiskingCaseSaved = false,
-      expectedRiskingCaseInProgressAfterRun = tdAll.riskingCaseSoleTrader.afterSentToMinerva
-    ),
-    UpsertTestCase(
-      description = "allows a new case for an agent whose earlier case is RiskingCompleted",
-      riskingCase = tdAll.riskingCaseLimitedCompany.afterRiskingCompleted,
-      expectedNextRiskingCaseSaved = true,
-      expectedRiskingCaseInProgressAfterRun = tdAll.nextRiskingCaseSeed.afterStarted
-    ),
-    UpsertTestCase(
-      description = "allows a new case for an agent whose earlier case is Expired",
-      riskingCase = tdAll.riskingCaseGeneralPartnership.afterExpired,
-      expectedNextRiskingCaseSaved = true,
-      expectedRiskingCaseInProgressAfterRun = tdAll.nextRiskingCaseSeed.afterStarted
     )
   )

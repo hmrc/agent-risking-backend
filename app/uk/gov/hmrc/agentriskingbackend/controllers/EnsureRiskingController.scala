@@ -27,19 +27,15 @@ import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
 import uk.gov.hmrc.agentriskingbackend.model.EtmpRiskingStatus
 import uk.gov.hmrc.agentriskingbackend.model.RiskingDecision
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState.SentToMinerva
 import uk.gov.hmrc.agentriskingbackend.shared.Arn
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReferenceGenerator
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
-import uk.gov.hmrc.agentriskingbackend.shared.util.Errors.getOrThrowExpectedDataMissing
 import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogger
 import uk.gov.hmrc.agentriskingbackend.util.RiskingSubmissionDueDateHelper
-import uk.gov.hmrc.mongo.MongoUtils.DuplicateKey
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
-import uk.gov.hmrc.agentriskingbackend.shared.util.SafeEquals.===
 
 import java.time.Clock
 import java.time.Instant
@@ -75,38 +71,29 @@ extends BackendController(cc):
     ensureRiskingRequest: EnsureRiskingRequest
   )(using RequestHeader): Future[EnsureRiskingResponse] =
     for
-      maybeRiskingCaseInProgress: Option[RiskingCase] <- findRiskingCaseInProgress(arn, ensureRiskingRequest)
-      ensureRiskingResponse: EnsureRiskingResponse <- makeEnsureRiskingResponse(
-        arn,
-        ensureRiskingRequest,
-        maybeRiskingCaseInProgress
+      maybeStartedRiskingCase: Option[RiskingCase] <- findStartedRiskingCase(arn, ensureRiskingRequest)
+      ensureRiskingResponse <-
+        maybeStartedRiskingCase match
+          // If there is a started risking case we remind the agent for a subsequent time
+          case Some(riskingCase) => Future.successful(requiredForSubsequentTime(riskingCase))
+          // If there is no started risking case in the repo, we check that the agent is selected for risking and if so we create a risking case
+          case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn).map(requiredForFirstTime)
+          // Otherwise there is no started risking case so we return not required
+          case None => Future.successful(notRequired)
+      _ = logger.info(
+        s"Ensure risking for ${arn.value}: ETMP risking status ${etmpRiskingStatusKey(ensureRiskingRequest)}, decision ${ensureRiskingResponse.riskingDecision.key}"
       )
-      riskingDecisionKey: String = ensureRiskingResponse.riskingDecision.key
-      _ = logger.info(s"Ensure risking for ${arn.value}: ETMP risking status ${etmpRiskingStatusKey(ensureRiskingRequest)}, decision $riskingDecisionKey")
     yield ensureRiskingResponse
 
-  private def findRiskingCaseInProgress(
+  private def findStartedRiskingCase(
     arn: Arn,
     ensureRiskingRequest: EnsureRiskingRequest
   )(using RequestHeader): Future[Option[RiskingCase]] = riskingCaseRepo
-    .findInProgressByArn(arn)
+    .findStarted(arn)
     .andThen:
       case Success(maybeRiskingCaseInProgress) => maybeRiskingCaseInProgress.logIntegrityBreach(arn, ensureRiskingRequest)
 
   private def etmpRiskingStatusKey(ensureRiskingRequest: EnsureRiskingRequest): String = ensureRiskingRequest.reriskStatus.fold("missing")(_.key)
-
-  private def makeEnsureRiskingResponse(
-    arn: Arn,
-    ensureRiskingRequest: EnsureRiskingRequest,
-    maybeRiskingCaseInProgress: Option[RiskingCase]
-  )(using RequestHeader): Future[EnsureRiskingResponse] =
-    maybeRiskingCaseInProgress match
-      case Some(riskingCase) if isSentToMinerva(riskingCase) => Future.successful(notRequired)
-      case Some(riskingCase) => Future.successful(requiredForSubsequentTime(riskingCase))
-      case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn)
-      case None => Future.successful(notRequired)
-
-  private def isSentToMinerva(riskingCase: RiskingCase): Boolean = riskingCase.riskingCaseState === SentToMinerva
 
   private def isSelectedForRisking(ensureRiskingRequest: EnsureRiskingRequest): Boolean =
     ensureRiskingRequest.reriskStatus match
@@ -116,16 +103,14 @@ extends BackendController(cc):
       case Some(EtmpRiskingStatus.Rejected) => false
       case None => false
 
-  private def createRiskingCase(arn: Arn)(using RequestHeader): Future[EnsureRiskingResponse] =
-    (for
-      riskingCaseReference: RiskingCaseReference <- generateNewRiskingCaseReference()
-      riskingCaseSeed: RiskingCaseSeed = makeRiskingCaseSeed(arn, riskingCaseReference)
-      _ <- riskingCaseRepo.upsert(riskingCaseSeed)
-      _ = logger.info(s"Risking case ${riskingCaseReference.value} created for ${arn.value}, due ${riskingCaseSeed.riskingSubmissionDueDate}")
-    yield requiredForFirstTime(riskingCaseSeed)).recoverWith:
-      case DuplicateKey(_) =>
-        logger.info(s"Risking case for ${arn.value} was created by another request in the meantime")
-        getRiskingCaseInProgress(arn).map(requiredForSubsequentTime)
+  private def createRiskingCase(arn: Arn)(using RequestHeader): Future[RiskingCase] =
+    val riskingCaseReference: RiskingCaseReference = riskingCaseReferenceGenerator.generateRiskingCaseReference()
+    val riskingCaseSeed: RiskingCaseSeed = makeRiskingCaseSeed(arn, riskingCaseReference)
+    riskingCaseRepo
+      .upsert(riskingCaseSeed)
+      .map: _ =>
+        logger.info(s"Risking case ${riskingCaseReference.value} created for ${arn.value}, due ${riskingCaseSeed.riskingSubmissionDueDate}")
+        riskingCaseSeed
 
   private def makeRiskingCaseSeed(
     arn: Arn,
@@ -139,17 +124,6 @@ extends BackendController(cc):
       riskingCaseState = RiskingCaseState.Started,
       riskingSubmissionDueDate = RiskingSubmissionDueDateHelper.makeRiskingSubmissionDueDate(createdAt, appConfig.maxDaysToCompleteCheckAndUpdateDetails)
     )
-
-  @SuppressWarnings(Array("org.wartremover.warts.Recursion"))
-  private def generateNewRiskingCaseReference(): Future[RiskingCaseReference] =
-    val riskingCaseReference: RiskingCaseReference = riskingCaseReferenceGenerator.generateRiskingCaseReference()
-    riskingCaseRepo.findById(riskingCaseReference).flatMap:
-      case Some(_) => generateNewRiskingCaseReference()
-      case None => Future.successful(riskingCaseReference)
-
-  private def getRiskingCaseInProgress(arn: Arn): Future[RiskingCase] = riskingCaseRepo
-    .findInProgressByArn(arn)
-    .map(_.getOrThrowExpectedDataMissing(s"risking case in progress for ${arn.value}"))
 
   private val notRequired: EnsureRiskingResponse = EnsureRiskingResponse(
     riskingDecision = RiskingDecision.NotRequired,
