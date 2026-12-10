@@ -19,3 +19,5 @@ package uk.gov.hmrc.agentriskingbackend
 object RoutesExports:
 
   export uk.gov.hmrc.agentriskingbackend.shared.Arn
+  export uk.gov.hmrc.agentriskingbackend.shared.Utr
+  export uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
