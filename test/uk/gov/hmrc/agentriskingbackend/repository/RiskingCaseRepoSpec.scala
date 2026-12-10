@@ -22,7 +22,6 @@ import org.bson.conversions.Bson
 import org.mongodb.scala.SingleObservableFuture
 import org.mongodb.scala.model.Filters
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
 
 import java.time.Instant
