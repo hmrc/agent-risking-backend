@@ -22,7 +22,6 @@ import uk.gov.hmrc.auth.core.AuthConnector
 import uk.gov.hmrc.auth.core.AuthorisedFunctions
 
 import java.time.Clock
-import java.time.ZoneOffset
 import javax.inject.Singleton
 
 class Module
