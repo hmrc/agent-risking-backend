@@ -33,4 +33,6 @@ extends TestOnlyData,
   TdRiskingCaseSeed,
   TdRiskingCaseWithBusinessType,
   TdEnsureRisking:
+
   lazy val instant: Instant = now
+  lazy val email: String = "test@example.com"

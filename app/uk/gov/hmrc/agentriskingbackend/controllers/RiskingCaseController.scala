@@ -50,4 +50,4 @@ extends BackendController(cc):
               then Ok(Json.toJson(riskingCase)) // this is the risking case assigned to the current admin user
               else Conflict // this means the risking case has been assigned to a different admin user
             case _: RiskingCaseSeed => Ok(Json.toJson(riskingCase)) // this means the risking case has yet to be assigned to an admin user
-        case None => NotFound
+        case None => NoContent
