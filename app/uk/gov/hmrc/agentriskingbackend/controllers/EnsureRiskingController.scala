@@ -103,9 +103,17 @@ extends BackendController(cc):
     ensureRiskingRequest.reriskStatus match
       case Some(EtmpRiskingStatus.Required) => true
       case Some(EtmpRiskingStatus.Pending) => false
-      case Some(EtmpRiskingStatus.Accepted) => false
-      case Some(EtmpRiskingStatus.Rejected) => false
-      case None => false
+      case Some(EtmpRiskingStatus.Completed) => isDueForRisking(ensureRiskingRequest)
+      case None => isDueForRisking(ensureRiskingRequest)
+
+  private def isDueForRisking(ensureRiskingRequest: EnsureRiskingRequest): Boolean =
+    ensureRiskingRequest.reriskLastCompleted match
+      case Some(reriskLastCompleted) =>
+        reriskLastCompleted
+          .toLocalDate
+          .plusDays(appConfig.maxDaysBeforeRisking.toLong)
+          .isBefore(Instant.now(clock).atZone(AppConfig.zoneId).toLocalDate)
+      case None => true
 
   private def createRiskingCase(arn: Arn)(using RequestHeader): Future[RiskingCase] =
     val riskingCaseReference: RiskingCaseReference = riskingCaseReferenceGenerator.generateRiskingCaseReference()

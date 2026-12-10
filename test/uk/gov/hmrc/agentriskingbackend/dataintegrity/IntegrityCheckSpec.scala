@@ -64,14 +64,8 @@ extends UnitSpec:
       expectedIntegrityBreach = Some(IntegrityBreach.EtmpStatusPendingWithoutCaseInProgress)
     ),
     TestCase(
-      description = "finds no breach when ETMP says ACCEPTED and the agent has no case in progress",
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.accepted,
-      maybeRiskingCaseInProgress = None,
-      expectedIntegrityBreach = None
-    ),
-    TestCase(
-      description = "finds no breach when ETMP says REJECTED and the agent has no case in progress",
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.rejected,
+      description = "finds no breach when ETMP says COMPLETED and the agent has no case in progress",
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
       maybeRiskingCaseInProgress = None,
       expectedIntegrityBreach = None
     ),
@@ -94,16 +88,10 @@ extends UnitSpec:
       expectedIntegrityBreach = None
     ),
     TestCase(
-      description = "finds a breach when the agent has a case in progress but ETMP says ACCEPTED",
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.accepted,
+      description = "finds a breach when the agent has a case in progress but ETMP says COMPLETED",
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
       maybeRiskingCaseInProgress = Some(tdAll.riskingCaseSeed.afterStarted),
-      expectedIntegrityBreach = Some(IntegrityBreach.EtmpStatusAcceptedWithCaseInProgress)
-    ),
-    TestCase(
-      description = "finds a breach when the agent has a case in progress but ETMP says REJECTED",
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.rejected,
-      maybeRiskingCaseInProgress = Some(tdAll.riskingCaseSeed.afterStarted),
-      expectedIntegrityBreach = Some(IntegrityBreach.EtmpStatusRejectedWithCaseInProgress)
+      expectedIntegrityBreach = Some(IntegrityBreach.EtmpStatusCompletedWithCaseInProgress)
     ),
     TestCase(
       description = "finds a breach when the agent has a case in progress but the request has no ETMP risking status",

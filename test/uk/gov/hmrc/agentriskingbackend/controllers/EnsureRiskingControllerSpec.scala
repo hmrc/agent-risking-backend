@@ -26,11 +26,14 @@ import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
+import uk.gov.hmrc.agentriskingbackend.testsupport.testdata.EnsureRiskingRequestTransformations.*
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
 import uk.gov.hmrc.http.HttpReads.Implicits.given
 import uk.gov.hmrc.http.HttpResponse
 import uk.gov.hmrc.http.StringContextOps
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
+
+import java.time.Duration
 
 class EnsureRiskingControllerSpec
 extends ControllerSpec:
@@ -63,6 +66,13 @@ extends ControllerSpec:
       expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
     ),
     TestCase(
+      description = "creates a seed and answers required for the first time, for an agent with no case when ETMP says REQUIRED, last risked 364 days ago",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.required.makeReriskLastCompletedAgo(Duration.ofDays(364)),
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
+    ),
+    TestCase(
       description = "answers not required and creates nothing, for an agent with no case when ETMP says PENDING",
       riskingCasesBeforeRun = Seq.empty,
       ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
@@ -70,30 +80,72 @@ extends ControllerSpec:
       expectedRiskingCasesAfterRun = Seq.empty
     ),
     TestCase(
-      description = "answers not required and creates nothing, for an agent with no case when ETMP says ACCEPTED",
+      description = "answers not required and creates nothing, for an agent with no case when ETMP says PENDING, last risked 366 days ago",
       riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.accepted,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending.makeReriskLastCompletedAgo(Duration.ofDays(366)),
       expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
       expectedRiskingCasesAfterRun = Seq.empty
     ),
     TestCase(
-      description = "answers not required and creates nothing, for an agent with no case when ETMP says REJECTED",
+      description = "answers not required and creates nothing, for an agent with no case when ETMP says COMPLETED, last risked 364 days ago",
       riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.rejected,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeReriskLastCompletedAgo(Duration.ofDays(364)),
       expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
       expectedRiskingCasesAfterRun = Seq.empty
     ),
     TestCase(
-      description = "answers not required and creates nothing, for an agent with no case when the request has no ETMP risking status",
+      description = "answers not required and creates nothing, for an agent with no case when ETMP says COMPLETED, last risked 365 days ago, the limit day",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeReriskLastCompletedAgo(Duration.ofDays(365)),
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
+      expectedRiskingCasesAfterRun = Seq.empty
+    ),
+    TestCase(
+      description = "creates a seed and answers required for the first time, for an agent with no case when ETMP says COMPLETED, last risked 366 days ago",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeReriskLastCompletedAgo(Duration.ofDays(366)),
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
+    ),
+    TestCase(
+      description = "creates a seed and answers required for the first time, for an agent with no case when ETMP says COMPLETED, no last completed date",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeReriskLastCompletedMissing,
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
+    ),
+    TestCase(
+      description = "creates a seed and answers required for the first time, for an agent with no case when there is no ETMP status or last completed date",
       riskingCasesBeforeRun = Seq.empty,
       ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
+    ),
+    TestCase(
+      description = "answers not required and creates nothing, for an agent with no case when there is no ETMP status, last risked 364 days ago",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus.makeReriskLastCompletedAgo(Duration.ofDays(364)),
       expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
       expectedRiskingCasesAfterRun = Seq.empty
+    ),
+    TestCase(
+      description = "creates a seed and answers required for the first time, for an agent with no case when there is no ETMP status, last risked 366 days ago",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus.makeReriskLastCompletedAgo(Duration.ofDays(366)),
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
     ),
     TestCase(
       description = "answers required for a subsequent time with the stored due date, for an agent who has a seed",
       riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
       ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
+    ),
+    TestCase(
+      description = "answers required for a subsequent time with the stored due date, for an agent who has a seed when ETMP says PENDING",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
       expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
       expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
     ),
@@ -126,18 +178,25 @@ extends ControllerSpec:
       expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLlp.afterSentForRisking)
     ),
     TestCase(
-      description = "keeps the seed and answers required for a subsequent time, for an agent who has a seed when ETMP says ACCEPTED",
+      description = "keeps the seed and answers required for a subsequent time, for an agent who has a seed when ETMP says COMPLETED",
       riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.accepted,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
       expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
       expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
     ),
     TestCase(
-      description = "keeps the seed and answers required for a subsequent time, for an agent who has a seed when ETMP says REJECTED",
+      description = "keeps the seed and creates no second case, for an agent who has a seed when ETMP says COMPLETED, last risked 366 days ago",
       riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.rejected,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeReriskLastCompletedAgo(Duration.ofDays(366)),
       expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
       expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
+    ),
+    TestCase(
+      description = "answers not required and creates no second case, for a case sent to Minerva when ETMP says COMPLETED, last risked 366 days ago",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLlp.afterSentToMinerva),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeReriskLastCompletedAgo(Duration.ofDays(366)),
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
+      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLlp.afterSentToMinerva)
     ),
     TestCase(
       description = "keeps the seed and answers required for a subsequent time, for an agent who has a seed when the request has no ETMP risking status",
@@ -187,13 +246,26 @@ extends ControllerSpec:
     response.status shouldBe Status.OK
     response.json shouldBe Json.parse("""{"riskingDecision":"REQUIRED_FOR_FIRST_TIME","riskingSubmissionDueDate":"2059-12-25"}""")
 
-  "ensureRisking reads a request JSON with no fields and returns OK with not required and no due date" in:
+  "ensureRisking reads a request JSON with no fields and returns OK with required for the first time and the due date" in:
     given Request[?] = tdAll.backendRequest
 
     val response: HttpResponse =
       httpClient
         .post(url"$baseUrl/agent-risking-backend/ensure-risking/${tdAll.arn.value}")
         .withBody(Json.parse("""{}"""))
+        .execute[HttpResponse]
+        .futureValue
+
+    response.status shouldBe Status.OK
+    response.json shouldBe Json.parse("""{"riskingDecision":"REQUIRED_FOR_FIRST_TIME","riskingSubmissionDueDate":"2059-12-25"}""")
+
+  "ensureRisking returns OK with not required and no due date field, for a request JSON with a status only" in:
+    given Request[?] = tdAll.backendRequest
+
+    val response: HttpResponse =
+      httpClient
+        .post(url"$baseUrl/agent-risking-backend/ensure-risking/${tdAll.arn.value}")
+        .withBody(Json.parse("""{"reriskStatus":"PENDING"}"""))
         .execute[HttpResponse]
         .futureValue
 

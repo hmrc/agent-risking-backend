@@ -25,10 +25,8 @@ enum EtmpRiskingStatus(val key: String):
   extends EtmpRiskingStatus("REQUIRED")
   case Pending
   extends EtmpRiskingStatus("PENDING")
-  case Accepted
-  extends EtmpRiskingStatus("ACCEPTED")
-  case Rejected
-  extends EtmpRiskingStatus("REJECTED")
+  case Completed
+  extends EtmpRiskingStatus("COMPLETED")
 
 object EtmpRiskingStatus:
   given Format[EtmpRiskingStatus] = Format(

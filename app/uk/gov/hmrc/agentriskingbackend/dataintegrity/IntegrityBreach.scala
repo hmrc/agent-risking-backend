@@ -19,6 +19,5 @@ package uk.gov.hmrc.agentriskingbackend.dataintegrity
 enum IntegrityBreach:
 
   case EtmpStatusPendingWithoutCaseInProgress
-  case EtmpStatusAcceptedWithCaseInProgress
-  case EtmpStatusRejectedWithCaseInProgress
+  case EtmpStatusCompletedWithCaseInProgress
   case EtmpStatusMissingWithCaseInProgress

@@ -115,19 +115,11 @@ extends ControllerSpec:
       )
     ),
     TestCase(
-      description = "reports an integrity breach with one ERROR line, for an agent who has a seed when ETMP says ACCEPTED",
+      description = "reports an integrity breach with one ERROR line, for an agent who has a seed when ETMP says COMPLETED",
       riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.accepted,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
       expectedErrorMessages = Seq(
-        "Integrity breach EtmpStatusAcceptedWithCaseInProgress for TARN0000001: ETMP risking status ACCEPTED, risking case RISREF123 in state Started"
-      )
-    ),
-    TestCase(
-      description = "reports an integrity breach with one ERROR line, for an agent who has a seed when ETMP says REJECTED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.rejected,
-      expectedErrorMessages = Seq(
-        "Integrity breach EtmpStatusRejectedWithCaseInProgress for TARN0000001: ETMP risking status REJECTED, risking case RISREF123 in state Started"
+        "Integrity breach EtmpStatusCompletedWithCaseInProgress for TARN0000001: ETMP risking status COMPLETED, risking case RISREF123 in state Started"
       )
     ),
     TestCase(

@@ -29,11 +29,9 @@ object IntegrityCheck:
     (ensureRiskingRequest.reriskStatus, maybeRiskingCaseInProgress) match
       case (Some(EtmpRiskingStatus.Required), None) => None
       case (Some(EtmpRiskingStatus.Pending), None) => Some(IntegrityBreach.EtmpStatusPendingWithoutCaseInProgress)
-      case (Some(EtmpRiskingStatus.Accepted), None) => None
-      case (Some(EtmpRiskingStatus.Rejected), None) => None
+      case (Some(EtmpRiskingStatus.Completed), None) => None
       case (None, None) => None
       case (Some(EtmpRiskingStatus.Required), Some(_)) => None
       case (Some(EtmpRiskingStatus.Pending), Some(_)) => None
-      case (Some(EtmpRiskingStatus.Accepted), Some(_)) => Some(IntegrityBreach.EtmpStatusAcceptedWithCaseInProgress)
-      case (Some(EtmpRiskingStatus.Rejected), Some(_)) => Some(IntegrityBreach.EtmpStatusRejectedWithCaseInProgress)
+      case (Some(EtmpRiskingStatus.Completed), Some(_)) => Some(IntegrityBreach.EtmpStatusCompletedWithCaseInProgress)
       case (None, Some(_)) => Some(IntegrityBreach.EtmpStatusMissingWithCaseInProgress)
