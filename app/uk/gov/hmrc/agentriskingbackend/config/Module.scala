@@ -32,7 +32,7 @@ extends AbstractModule:
 
   @Provides
   @Singleton
-  def clock(): Clock = Clock.systemDefaultZone.withZone(ZoneOffset.UTC)
+  def clock(): Clock = Clock.systemUTC
 
   @Provides
   @Singleton

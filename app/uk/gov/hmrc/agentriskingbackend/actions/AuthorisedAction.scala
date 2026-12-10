@@ -83,7 +83,7 @@ with RequestAwareLogging:
   override protected def executionContext: ExecutionContext = cc.executionContext
 
   private def isUnsupportedCredentialRole[A](maybeCredentialRole: Option[CredentialRole]) =
-    @nowarn
+    @nowarn // the deprecation of the Admin role by auth.core will throw a warning but we want to continue supporting it in legacy credentials
     val supportedCredentialRoles: Set[CredentialRole] = Set(User, Admin)
     val credentialRole: CredentialRole = maybeCredentialRole.getOrElse(throw RuntimeException("Retrievals for CredentialRole is missing"))
     !supportedCredentialRoles.contains(credentialRole)
