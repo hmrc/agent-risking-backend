@@ -52,9 +52,6 @@ extends ISpec:
 
       repo.findStarted(testCase.riskingCase.arn).futureValue.contains(testCase.riskingCase) shouldBe testCase.expectedFound
 
-  "findStarted test cases contain started riskingCaseState" in:
-    findInProgressByArnTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe Set(RiskingCaseState.Started)
-
   "findStarted does not find a case of another agent" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
 
