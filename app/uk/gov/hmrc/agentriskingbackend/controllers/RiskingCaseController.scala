@@ -26,7 +26,7 @@ import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseFormat.given
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseWithBusinessType
-import uk.gov.hmrc.agentriskingbackend.shared.util.SafeEquals.===
+import uk.gov.hmrc.common.shared.util.SafeEquals.===
 
 import javax.inject.Inject
 import javax.inject.Singleton
