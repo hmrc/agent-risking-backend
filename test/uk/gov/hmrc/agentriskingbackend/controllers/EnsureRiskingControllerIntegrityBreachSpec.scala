@@ -143,5 +143,17 @@ extends ControllerSpec:
       riskingCasesBeforeRun = Seq.empty,
       ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
       expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no ERROR line, for an agent whose case is sent for risking when ETMP says PENDING",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLlp.afterSentForRisking),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no ERROR line, for an agent whose case is sent to Minerva when ETMP says PENDING",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLlp.afterSentToMinerva),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
+      expectedErrorMessages = Seq.empty
     )
   )

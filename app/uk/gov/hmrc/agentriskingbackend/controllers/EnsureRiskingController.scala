@@ -33,6 +33,7 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReferenceGenerator
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
+import uk.gov.hmrc.agentriskingbackend.shared.util.SafeEquals.===
 import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogger
 import uk.gov.hmrc.agentriskingbackend.util.RiskingSubmissionDueDateHelper
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
@@ -71,27 +72,30 @@ extends BackendController(cc):
     ensureRiskingRequest: EnsureRiskingRequest
   )(using RequestHeader): Future[EnsureRiskingResponse] =
     for
-      maybeStartedRiskingCase: Option[RiskingCase] <- findStartedRiskingCase(arn, ensureRiskingRequest)
+      maybeRiskingCaseInProgress: Option[RiskingCase] <- findRiskingCaseInProgress(arn, ensureRiskingRequest)
       ensureRiskingResponse <-
-        maybeStartedRiskingCase match
+        maybeRiskingCaseInProgress match
           // If there is a started risking case we remind the agent for a subsequent time
-          case Some(riskingCase) => Future.successful(requiredForSubsequentTime(riskingCase))
-          // If there is no started risking case in the repo, we check that the agent is selected for risking and if so we create a risking case
+          case Some(riskingCase) if isStarted(riskingCase) => Future.successful(requiredForSubsequentTime(riskingCase))
+          case Some(_) => Future.successful(notRequired)
+          // If there is no risking case in progress in the repo, we check that the agent is selected for risking and if so we create a risking case
           case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn).map(requiredForFirstTime)
-          // Otherwise there is no started risking case so we return not required
+          // Otherwise there is no risking case in progress so we return not required
           case None => Future.successful(notRequired)
       _ = logger.info(
         s"Ensure risking for ${arn.value}: ETMP risking status ${etmpRiskingStatusKey(ensureRiskingRequest)}, decision ${ensureRiskingResponse.riskingDecision.key}"
       )
     yield ensureRiskingResponse
 
-  private def findStartedRiskingCase(
+  private def findRiskingCaseInProgress(
     arn: Arn,
     ensureRiskingRequest: EnsureRiskingRequest
   )(using RequestHeader): Future[Option[RiskingCase]] = riskingCaseRepo
-    .findStarted(arn)
+    .findInProgressByArn(arn)
     .andThen:
       case Success(maybeRiskingCaseInProgress) => maybeRiskingCaseInProgress.logIntegrityBreach(arn, ensureRiskingRequest)
+
+  private def isStarted(riskingCase: RiskingCase): Boolean = riskingCase.riskingCaseState === RiskingCaseState.Started
 
   private def etmpRiskingStatusKey(ensureRiskingRequest: EnsureRiskingRequest): String = ensureRiskingRequest.reriskStatus.fold("missing")(_.key)
 

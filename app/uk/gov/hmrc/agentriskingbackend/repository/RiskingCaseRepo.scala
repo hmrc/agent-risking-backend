@@ -61,6 +61,20 @@ extends Repo[RiskingCaseReference, RiskingCase](
     )
     .headOption()
 
+  def findInProgressByArn(arn: Arn): Future[Option[RiskingCase]] = collection
+    .find(
+      filter = Filters.and(
+        Filters.eq(FieldNames.arn, arn.value),
+        Filters.in(
+          FieldNames.riskingCaseState,
+          RiskingCaseState.Started.toString,
+          RiskingCaseState.SentForRisking.toString,
+          RiskingCaseState.SentToMinerva.toString
+        )
+      )
+    )
+    .headOption()
+
 object RiskingCaseRepo:
 
   val collectionName = "risking-case"

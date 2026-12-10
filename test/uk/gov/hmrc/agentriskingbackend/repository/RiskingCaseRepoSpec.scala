@@ -22,6 +22,7 @@ import org.bson.conversions.Bson
 import org.mongodb.scala.SingleObservableFuture
 import org.mongodb.scala.model.Filters
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
 
 import java.time.Instant
@@ -45,7 +46,7 @@ extends ISpec:
     expectedRiskingCaseInProgressAfterRun: RiskingCase
   )
 
-  findInProgressByArnTestCases.foreach: testCase =>
+  findStartedTestCases.foreach: testCase =>
     s"findStarted ${testCase.description}" in:
       repo.upsert(testCase.riskingCase).futureValue
 
@@ -55,6 +56,20 @@ extends ISpec:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
 
     repo.findStarted(tdAll.arnOfAnotherAgent).futureValue shouldBe None
+
+  findInProgressByArnTestCases.foreach: testCase =>
+    s"findInProgressByArn ${testCase.description}" in:
+      repo.upsert(testCase.riskingCase).futureValue
+
+      repo.findInProgressByArn(testCase.riskingCase.arn).futureValue.contains(testCase.riskingCase) shouldBe testCase.expectedFound
+
+  "findInProgressByArn test cases contain all risking case states" in:
+    findInProgressByArnTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe RiskingCaseState.values.toSet
+
+  "findInProgressByArn does not find a case of another agent" in:
+    repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
+
+    repo.findInProgressByArn(tdAll.arnOfAnotherAgent).futureValue shouldBe None
 
   "findById finds a case by its risking case reference" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
@@ -165,6 +180,39 @@ extends ISpec:
       countWhere(Filters.lt(dateQueryCase.fieldName, dateQueryCase.storedInstant)) shouldBe 0L withClue "the stored date itself is not less than itself"
 
   private lazy val findInProgressByArnTestCases: Seq[FindTestCase] = Seq(
+    FindTestCase(
+      description = "finds a seed, the case ensure-risking creates",
+      riskingCase = tdAll.riskingCaseSeed.afterStarted,
+      expectedFound = true
+    ),
+    FindTestCase(
+      description = "finds a Started case that has a business type",
+      riskingCase = tdAll.riskingCaseScottishLimitedPartnership.afterStarted,
+      expectedFound = true
+    ),
+    FindTestCase(
+      description = "finds a SentForRisking case",
+      riskingCase = tdAll.riskingCaseScottishPartnership.afterSentForRisking,
+      expectedFound = true
+    ),
+    FindTestCase(
+      description = "finds a SentToMinerva case",
+      riskingCase = tdAll.riskingCaseSoleTrader.afterSentToMinerva,
+      expectedFound = true
+    ),
+    FindTestCase(
+      description = "does not find a RiskingCompleted case",
+      riskingCase = tdAll.riskingCaseLimitedCompany.afterRiskingCompleted,
+      expectedFound = false
+    ),
+    FindTestCase(
+      description = "does not find an Expired case",
+      riskingCase = tdAll.riskingCaseGeneralPartnership.afterExpired,
+      expectedFound = false
+    )
+  )
+
+  private lazy val findStartedTestCases: Seq[FindTestCase] = Seq(
     FindTestCase(
       description = "finds a seed, the case ensure-risking creates",
       riskingCase = tdAll.riskingCaseSeed.afterStarted,
