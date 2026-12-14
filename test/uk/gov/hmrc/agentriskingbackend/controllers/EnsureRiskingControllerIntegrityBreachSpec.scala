@@ -33,7 +33,6 @@ import uk.gov.hmrc.agentriskingbackend.shared.BusinessType
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseWithBusinessType
-import uk.gov.hmrc.agentriskingbackend.shared.util.SafeEquals.===
 import uk.gov.hmrc.common.shared.util.SafeEquals.===
 import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
@@ -195,6 +194,70 @@ extends ControllerSpec:
       description = "logs no breach for a Started case with a business type, ETMP REQUIRED",
       riskingCasesBeforeRun = Seq(tdAll.riskingCaseScottishPartnership.afterStarted),
       ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no breach for a completed case, ETMP COMPLETED",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLlp.afterRiskingCompleted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "reports a breach for a case sent for risking, ETMP COMPLETED",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSoleTrader.afterSentForRisking),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
+      expectedErrorMessages = Seq(
+        "Integrity breach EtmpStatusCompletedWithCaseInProgress for TARN0000001: ETMP risking status COMPLETED, risking case RISREF123 in state SentForRisking"
+      )
+    ),
+    TestCase(
+      description = "reports a breach for a completed case, ETMP PENDING",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseGeneralPartnership.afterRiskingCompleted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
+      expectedErrorMessages = Seq(
+        "Integrity breach EtmpStatusPendingWithoutCaseInProgress for TARN0000001: ETMP risking status PENDING, no risking case in progress"
+      )
+    ),
+    TestCase(
+      description = "logs no breach for a completed case, ETMP REQUIRED",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLimitedCompany.afterRiskingCompleted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no breach for a completed case, no ETMP status",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLimitedPartnership.afterRiskingCompleted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no breach for a case sent for risking, ETMP REQUIRED",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseScottishLimitedPartnership.afterSentForRisking),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no breach for a case sent to Minerva, ETMP REQUIRED",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseScottishPartnership.afterSentToMinerva),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no breach for a seed, ETMP PENDING",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no breach for no case, ETMP COMPLETED",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
+      expectedErrorMessages = Seq.empty
+    ),
+    TestCase(
+      description = "logs no breach for no case, no ETMP status",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
       expectedErrorMessages = Seq.empty
     )
   )

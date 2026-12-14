@@ -61,19 +61,18 @@ extends Repo[RiskingCaseReference, RiskingCase](
     )
     .headOption()
 
-  def findInProgressByArn(arn: Arn): Future[Option[RiskingCase]] = collection
+  def findByArn(arn: Arn): Future[Option[RiskingCase]] = collection
     .find(
-      filter = Filters.and(
-        Filters.eq(FieldNames.arn, arn.value),
-        Filters.in(
-          FieldNames.riskingCaseState,
-          RiskingCaseState.Started.toString,
-          RiskingCaseState.SentForRisking.toString,
-          RiskingCaseState.SentToMinerva.toString
-        )
-      )
+      filter = Filters.eq(FieldNames.arn, arn.value)
     )
     .headOption()
+
+  def deleteRiskingCompleted(): Future[Long] = collection
+    .deleteMany(
+      filter = Filters.eq(FieldNames.riskingCaseState, RiskingCaseState.RiskingCompleted.toString)
+    )
+    .toFuture()
+    .map(_.getDeletedCount)
 
 object RiskingCaseRepo:
 
@@ -94,6 +93,7 @@ object RiskingCaseRepoHelp:
     IndexModel(
       keys = Indexes.ascending(FieldNames.arn),
       indexOptions = IndexOptions()
+        .unique(true)
         .name("arn_index")
     )
   )

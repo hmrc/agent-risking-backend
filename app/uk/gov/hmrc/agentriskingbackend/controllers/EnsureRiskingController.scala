@@ -35,6 +35,8 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogger
 import uk.gov.hmrc.agentriskingbackend.util.RiskingSubmissionDueDateHelper
+import uk.gov.hmrc.common.shared.util.Errors.getOrThrowExpectedDataMissing
+import uk.gov.hmrc.mongo.MongoUtils.DuplicateKey
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 
 import java.time.Clock
@@ -71,52 +73,51 @@ extends BackendController(cc):
     ensureRiskingRequest: EnsureRiskingRequest
   )(using RequestHeader): Future[EnsureRiskingResponse] =
     for
-      maybeRiskingCaseInProgress: Option[RiskingCase] <- findRiskingCaseInProgress(arn, ensureRiskingRequest)
+      maybeRiskingCase: Option[RiskingCase] <- findRiskingCase(arn, ensureRiskingRequest)
       ensureRiskingResponse <-
-        maybeRiskingCaseInProgress match
-          // If there is a risking case in progress, its state decides the answer
-          case Some(riskingCaseInProgress) => Future.successful(makeEnsureRiskingResponseForCaseInProgress(riskingCaseInProgress))
-          // If there is no risking case in progress in the repo, we check that the agent is selected for risking and if so we create a risking case
-          case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn).map(requiredForFirstTime)
-          // Otherwise there is no risking case in progress so we return not required
+        maybeRiskingCase match
+          // If there is a risking case, its state decides the answer
+          case Some(riskingCase) => Future.successful(makeEnsureRiskingResponseForRiskingCase(riskingCase))
+          // If there is no risking case in the repo, we check that the agent is selected for risking and if so we create a risking case
+          case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn)
+          // Otherwise there is no risking case so we return not required
           case None => Future.successful(notRequired)
       _ = logger.info(ensureRiskingLogMessage(
         arn,
         ensureRiskingRequest,
-        maybeRiskingCaseInProgress,
+        maybeRiskingCase,
         ensureRiskingResponse
       ))
     yield ensureRiskingResponse
 
-  private def findRiskingCaseInProgress(
+  private def findRiskingCase(
     arn: Arn,
     ensureRiskingRequest: EnsureRiskingRequest
   )(using RequestHeader): Future[Option[RiskingCase]] = riskingCaseRepo
-    .findInProgressByArn(arn)
+    .findByArn(arn)
     .andThen:
-      case Success(maybeRiskingCaseInProgress) => maybeRiskingCaseInProgress.logIntegrityBreach(arn, ensureRiskingRequest)
+      case Success(maybeRiskingCase) => maybeRiskingCase.filter(_.riskingCaseState.isInProgress).logIntegrityBreach(arn, ensureRiskingRequest)
 
-  private def makeEnsureRiskingResponseForCaseInProgress(riskingCaseInProgress: RiskingCase): EnsureRiskingResponse =
-    val riskingCaseReference: String = riskingCaseInProgress.riskingCaseReference.value
-    riskingCaseInProgress.riskingCaseState match
-      case RiskingCaseState.Started => requiredForSubsequentTime(riskingCaseInProgress)
+  private def makeEnsureRiskingResponseForRiskingCase(riskingCase: RiskingCase): EnsureRiskingResponse =
+    riskingCase.riskingCaseState match
+      case RiskingCaseState.Started => requiredForSubsequentTime(riskingCase)
       case RiskingCaseState.SentForRisking => notRequired
       case RiskingCaseState.SentToMinerva => notRequired
-      case RiskingCaseState.RiskingCompleted => throw new IllegalStateException(s"Risking case $riskingCaseReference is RiskingCompleted, not in progress")
-      case RiskingCaseState.Expired => throw new IllegalStateException(s"Risking case $riskingCaseReference is Expired, not in progress")
+      case RiskingCaseState.RiskingCompleted => notRequired
+      case RiskingCaseState.Expired => throw new IllegalStateException(s"Risking case ${riskingCase.riskingCaseReference.value} is Expired, not in progress")
 
   private def etmpRiskingStatusKey(ensureRiskingRequest: EnsureRiskingRequest): String = ensureRiskingRequest.reriskStatus.fold("missing")(_.key)
 
   private def ensureRiskingLogMessage(
     arn: Arn,
     ensureRiskingRequest: EnsureRiskingRequest,
-    maybeRiskingCaseInProgress: Option[RiskingCase],
+    maybeRiskingCase: Option[RiskingCase],
     ensureRiskingResponse: EnsureRiskingResponse
   ): String =
     val lastCompleted: String = ensureRiskingRequest.reriskLastCompleted.fold("missing")(_.toString)
     val etmpDescription: String = s"ETMP risking status ${etmpRiskingStatusKey(ensureRiskingRequest)}, last completed $lastCompleted"
-    val riskingCaseState: String = maybeRiskingCaseInProgress.fold("none")(_.riskingCaseState.toString)
-    s"Ensure risking for ${arn.value}: $etmpDescription, case in progress $riskingCaseState, decision ${ensureRiskingResponse.riskingDecision.key}"
+    val riskingCaseState: String = maybeRiskingCase.fold("none")(_.riskingCaseState.toString)
+    s"Ensure risking for ${arn.value}: $etmpDescription, risking case $riskingCaseState, decision ${ensureRiskingResponse.riskingDecision.key}"
 
   private def isSelectedForRisking(ensureRiskingRequest: EnsureRiskingRequest): Boolean =
     ensureRiskingRequest.reriskStatus match
@@ -134,14 +135,21 @@ extends BackendController(cc):
           .isBefore(Instant.now(clock).atZone(AppConfig.zoneId).toLocalDate)
       case None => true
 
-  private def createRiskingCase(arn: Arn)(using RequestHeader): Future[RiskingCase] =
+  private def createRiskingCase(arn: Arn)(using RequestHeader): Future[EnsureRiskingResponse] =
     val riskingCaseReference: RiskingCaseReference = riskingCaseReferenceGenerator.generateRiskingCaseReference()
     val riskingCaseSeed: RiskingCaseSeed = makeRiskingCaseSeed(arn, riskingCaseReference)
     riskingCaseRepo
       .upsert(riskingCaseSeed)
       .map: _ =>
         logger.info(s"Risking case ${riskingCaseReference.value} created for ${arn.value}, due ${riskingCaseSeed.riskingSubmissionDueDate}")
-        riskingCaseSeed
+        requiredForFirstTime(riskingCaseSeed)
+      .recoverWith:
+        case DuplicateKey(_) =>
+          logger.info(s"Risking case for ${arn.value} was created by another request in the meantime")
+          riskingCaseRepo
+            .findByArn(arn)
+            .map(_.getOrThrowExpectedDataMissing(s"risking case for ${arn.value}"))
+            .map(makeEnsureRiskingResponseForRiskingCase)
 
   private def makeRiskingCaseSeed(
     arn: Arn,

@@ -10,4 +10,8 @@
 # Failing to follow this rule may result in test routes deployed in production.
 
 # Add all the application routes to the prod.routes file
+POST        /agent-risking-backend/test-only/risking-case/:arn/sent-to-minerva          uk.gov.hmrc.agentriskingbackend.testonly.controllers.TestRiskingCaseController.markSentToMinerva(arn: Arn)
+POST        /agent-risking-backend/test-only/risking-case/:arn/risking-completed        uk.gov.hmrc.agentriskingbackend.testonly.controllers.TestRiskingCaseController.markRiskingCompleted(arn: Arn)
+POST        /agent-risking-backend/test-only/process-deletions                          uk.gov.hmrc.agentriskingbackend.testonly.controllers.TestRiskingCaseController.processDeletions
+
 ->         /                          prod.Routes
