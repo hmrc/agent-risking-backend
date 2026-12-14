@@ -25,8 +25,6 @@ object EnsureRiskingRequestTransformations:
 
   extension (ensureRiskingRequest: EnsureRiskingRequest)
 
-    def makeReriskLastCompletedAgo(timeAgo: Duration): EnsureRiskingRequest = ensureRiskingRequest.copy(
+    def makeLastCompletedAgo(timeAgo: Duration): EnsureRiskingRequest = ensureRiskingRequest.copy(
       reriskLastCompleted = Some(nowAsLocalDateTime.minus(timeAgo))
     )
-
-    def makeReriskLastCompletedMissing: EnsureRiskingRequest = ensureRiskingRequest.copy(reriskLastCompleted = None)

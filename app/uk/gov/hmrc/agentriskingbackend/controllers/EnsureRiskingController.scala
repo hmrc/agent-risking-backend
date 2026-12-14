@@ -33,7 +33,6 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReferenceGenerator
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
-import uk.gov.hmrc.agentriskingbackend.shared.util.SafeEquals.===
 import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogger
 import uk.gov.hmrc.agentriskingbackend.util.RiskingSubmissionDueDateHelper
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
@@ -75,16 +74,18 @@ extends BackendController(cc):
       maybeRiskingCaseInProgress: Option[RiskingCase] <- findRiskingCaseInProgress(arn, ensureRiskingRequest)
       ensureRiskingResponse <-
         maybeRiskingCaseInProgress match
-          // If there is a started risking case we remind the agent for a subsequent time
-          case Some(riskingCase) if isStarted(riskingCase) => Future.successful(requiredForSubsequentTime(riskingCase))
-          case Some(_) => Future.successful(notRequired)
+          // If there is a risking case in progress, its state decides the answer
+          case Some(riskingCaseInProgress) => Future.successful(makeEnsureRiskingResponseForCaseInProgress(riskingCaseInProgress))
           // If there is no risking case in progress in the repo, we check that the agent is selected for risking and if so we create a risking case
           case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn).map(requiredForFirstTime)
           // Otherwise there is no risking case in progress so we return not required
           case None => Future.successful(notRequired)
-      _ = logger.info(
-        s"Ensure risking for ${arn.value}: ETMP risking status ${etmpRiskingStatusKey(ensureRiskingRequest)}, decision ${ensureRiskingResponse.riskingDecision.key}"
-      )
+      _ = logger.info(ensureRiskingLogMessage(
+        arn,
+        ensureRiskingRequest,
+        maybeRiskingCaseInProgress,
+        ensureRiskingResponse
+      ))
     yield ensureRiskingResponse
 
   private def findRiskingCaseInProgress(
@@ -95,9 +96,27 @@ extends BackendController(cc):
     .andThen:
       case Success(maybeRiskingCaseInProgress) => maybeRiskingCaseInProgress.logIntegrityBreach(arn, ensureRiskingRequest)
 
-  private def isStarted(riskingCase: RiskingCase): Boolean = riskingCase.riskingCaseState === RiskingCaseState.Started
+  private def makeEnsureRiskingResponseForCaseInProgress(riskingCaseInProgress: RiskingCase): EnsureRiskingResponse =
+    val riskingCaseReference: String = riskingCaseInProgress.riskingCaseReference.value
+    riskingCaseInProgress.riskingCaseState match
+      case RiskingCaseState.Started => requiredForSubsequentTime(riskingCaseInProgress)
+      case RiskingCaseState.SentForRisking => notRequired
+      case RiskingCaseState.SentToMinerva => notRequired
+      case RiskingCaseState.RiskingCompleted => throw new IllegalStateException(s"Risking case $riskingCaseReference is RiskingCompleted, not in progress")
+      case RiskingCaseState.Expired => throw new IllegalStateException(s"Risking case $riskingCaseReference is Expired, not in progress")
 
   private def etmpRiskingStatusKey(ensureRiskingRequest: EnsureRiskingRequest): String = ensureRiskingRequest.reriskStatus.fold("missing")(_.key)
+
+  private def ensureRiskingLogMessage(
+    arn: Arn,
+    ensureRiskingRequest: EnsureRiskingRequest,
+    maybeRiskingCaseInProgress: Option[RiskingCase],
+    ensureRiskingResponse: EnsureRiskingResponse
+  ): String =
+    val lastCompleted: String = ensureRiskingRequest.reriskLastCompleted.fold("missing")(_.toString)
+    val etmpDescription: String = s"ETMP risking status ${etmpRiskingStatusKey(ensureRiskingRequest)}, last completed $lastCompleted"
+    val riskingCaseState: String = maybeRiskingCaseInProgress.fold("none")(_.riskingCaseState.toString)
+    s"Ensure risking for ${arn.value}: $etmpDescription, case in progress $riskingCaseState, decision ${ensureRiskingResponse.riskingDecision.key}"
 
   private def isSelectedForRisking(ensureRiskingRequest: EnsureRiskingRequest): Boolean =
     ensureRiskingRequest.reriskStatus match

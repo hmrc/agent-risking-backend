@@ -52,49 +52,49 @@ extends UnitSpec:
 
   private lazy val testCases: Seq[TestCase] = Seq(
     TestCase(
-      description = "finds no breach when ETMP says REQUIRED and the agent has no case in progress, the one combination that creates a case",
+      description = "finds no breach for no case, ETMP REQUIRED",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
       maybeRiskingCaseInProgress = None,
       expectedIntegrityBreach = None
     ),
     TestCase(
-      description = "finds a breach when ETMP says PENDING but the agent has no case in progress",
+      description = "finds a breach for no case, ETMP PENDING",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
       maybeRiskingCaseInProgress = None,
       expectedIntegrityBreach = Some(IntegrityBreach.EtmpStatusPendingWithoutCaseInProgress)
     ),
     TestCase(
-      description = "finds no breach when ETMP says COMPLETED and the agent has no case in progress",
+      description = "finds no breach for no case, ETMP COMPLETED",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
       maybeRiskingCaseInProgress = None,
       expectedIntegrityBreach = None
     ),
     TestCase(
-      description = "finds no breach when the request has no ETMP risking status and the agent has no case in progress",
+      description = "finds no breach for no case, no ETMP status",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
       maybeRiskingCaseInProgress = None,
       expectedIntegrityBreach = None
     ),
     TestCase(
-      description = "finds no breach when ETMP says REQUIRED and the agent has a case in progress",
+      description = "finds no breach for a case in progress, ETMP REQUIRED",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
       maybeRiskingCaseInProgress = Some(tdAll.riskingCaseSeed.afterStarted),
       expectedIntegrityBreach = None
     ),
     TestCase(
-      description = "finds no breach when ETMP says PENDING and the agent has a case in progress",
+      description = "finds no breach for a case in progress, ETMP PENDING",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
       maybeRiskingCaseInProgress = Some(tdAll.riskingCaseSeed.afterStarted),
       expectedIntegrityBreach = None
     ),
     TestCase(
-      description = "finds a breach when the agent has a case in progress but ETMP says COMPLETED",
+      description = "finds a breach for a case in progress, ETMP COMPLETED",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
       maybeRiskingCaseInProgress = Some(tdAll.riskingCaseSeed.afterStarted),
       expectedIntegrityBreach = Some(IntegrityBreach.EtmpStatusCompletedWithCaseInProgress)
     ),
     TestCase(
-      description = "finds a breach when the agent has a case in progress but the request has no ETMP risking status",
+      description = "finds a breach for a case in progress, no ETMP status",
       ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
       maybeRiskingCaseInProgress = Some(tdAll.riskingCaseSeed.afterStarted),
       expectedIntegrityBreach = Some(IntegrityBreach.EtmpStatusMissingWithCaseInProgress)
