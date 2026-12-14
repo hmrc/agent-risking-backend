@@ -40,14 +40,14 @@ trait TdEnsureRisking { dependencies: (TdTime & TdRiskingCaseTime) =>
       reriskLastCompleted = None
     )
 
-    val accepted: EnsureRiskingRequest = EnsureRiskingRequest(
-      reriskStatus = Some(EtmpRiskingStatus.Accepted),
+    val completed: EnsureRiskingRequest = EnsureRiskingRequest(
+      reriskStatus = Some(EtmpRiskingStatus.Completed),
       reriskLastCompleted = Some(dependencies.reriskLastCompleted)
     )
 
-    val rejected: EnsureRiskingRequest = EnsureRiskingRequest(
-      reriskStatus = Some(EtmpRiskingStatus.Rejected),
-      reriskLastCompleted = Some(dependencies.reriskLastCompleted)
+    val completedWithoutLastCompleted: EnsureRiskingRequest = EnsureRiskingRequest(
+      reriskStatus = Some(EtmpRiskingStatus.Completed),
+      reriskLastCompleted = None
     )
 
     val withoutRiskingStatus: EnsureRiskingRequest = EnsureRiskingRequest(

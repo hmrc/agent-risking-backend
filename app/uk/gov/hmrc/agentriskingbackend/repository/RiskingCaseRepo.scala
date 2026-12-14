@@ -61,6 +61,19 @@ extends Repo[RiskingCaseReference, RiskingCase](
     )
     .headOption()
 
+  def findByArn(arn: Arn): Future[Option[RiskingCase]] = collection
+    .find(
+      filter = Filters.eq(FieldNames.arn, arn.value)
+    )
+    .headOption()
+
+  def deleteRiskingCompleted(): Future[Long] = collection
+    .deleteMany(
+      filter = Filters.eq(FieldNames.riskingCaseState, RiskingCaseState.RiskingCompleted.toString)
+    )
+    .toFuture()
+    .map(_.getDeletedCount)
+
 object RiskingCaseRepo:
 
   val collectionName = "risking-case"
@@ -80,6 +93,7 @@ object RiskingCaseRepoHelp:
     IndexModel(
       keys = Indexes.ascending(FieldNames.arn),
       indexOptions = IndexOptions()
+        .unique(true)
         .name("arn_index")
     )
   )

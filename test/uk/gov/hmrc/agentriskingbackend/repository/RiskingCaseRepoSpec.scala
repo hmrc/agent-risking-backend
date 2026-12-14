@@ -16,12 +16,14 @@
 
 package uk.gov.hmrc.agentriskingbackend.repository
 
+import com.mongodb.MongoWriteException
 import org.bson.BsonDocument
 import org.bson.BsonType
 import org.bson.conversions.Bson
 import org.mongodb.scala.SingleObservableFuture
 import org.mongodb.scala.model.Filters
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
 
 import java.time.Instant
@@ -38,6 +40,13 @@ extends ISpec:
     expectedFound: Boolean
   )
 
+  private final case class DeleteTestCase(
+    description: String,
+    riskingCase: RiskingCase,
+    expectedDeletedCount: Long,
+    expectedRiskingCaseAfterRun: Option[RiskingCase]
+  )
+
   private final case class UpsertTestCase(
     description: String,
     riskingCase: RiskingCase,
@@ -45,7 +54,7 @@ extends ISpec:
     expectedRiskingCaseInProgressAfterRun: RiskingCase
   )
 
-  findInProgressByArnTestCases.foreach: testCase =>
+  findStartedTestCases.foreach: testCase =>
     s"findStarted ${testCase.description}" in:
       repo.upsert(testCase.riskingCase).futureValue
 
@@ -56,10 +65,40 @@ extends ISpec:
 
     repo.findStarted(tdAll.arnOfAnotherAgent).futureValue shouldBe None
 
+  "findByArn finds the agent's case" in:
+    repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
+
+    repo.findByArn(tdAll.arn).futureValue.value shouldBe tdAll.riskingCaseSeed.afterStarted
+
+  "findByArn does not find a case of another agent" in:
+    repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
+
+    repo.findByArn(tdAll.arnOfAnotherAgent).futureValue shouldBe None
+
+  deleteRiskingCompletedTestCases.foreach: testCase =>
+    s"deleteRiskingCompleted ${testCase.description}" in:
+      repo.upsert(testCase.riskingCase).futureValue
+
+      repo.deleteRiskingCompleted().futureValue shouldBe testCase.expectedDeletedCount
+
+      repo.findById(testCase.riskingCase.riskingCaseReference).futureValue shouldBe testCase.expectedRiskingCaseAfterRun
+
+  "deleteRiskingCompleted test cases contain all risking case states" in:
+    deleteRiskingCompletedTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe RiskingCaseState.values.toSet
+
   "findById finds a case by its risking case reference" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
 
     repo.findById(tdAll.riskingCaseReference).futureValue.value shouldBe tdAll.riskingCaseSeed.afterStarted
+
+  "upsert fails with a duplicate key error when the agent already has a case, even a completed one" in:
+    repo.upsert(tdAll.riskingCaseLlp.afterRiskingCompleted).futureValue
+
+    val throwable: Throwable = repo.upsert(tdAll.nextRiskingCaseSeed.afterStarted).failed.futureValue
+
+    throwable shouldBe a[MongoWriteException]
+    throwable.getMessage should include("E11000 duplicate key error")
+    repo.findByArn(tdAll.arn).futureValue.value shouldBe tdAll.riskingCaseLlp.afterRiskingCompleted
 
   "upsert replaces a seed with the case that has a business type, under the same risking case reference" in:
     tdAll.riskingCaseLlp.afterStarted.riskingCaseReference shouldBe tdAll.riskingCaseSeed.afterStarted.riskingCaseReference withClue
@@ -164,7 +203,7 @@ extends ISpec:
       countWhere(Filters.lt(dateQueryCase.fieldName, dateQueryCase.storedInstant.plusMillis(1))) shouldBe 1L withClue "a later date matches"
       countWhere(Filters.lt(dateQueryCase.fieldName, dateQueryCase.storedInstant)) shouldBe 0L withClue "the stored date itself is not less than itself"
 
-  private lazy val findInProgressByArnTestCases: Seq[FindTestCase] = Seq(
+  private lazy val findStartedTestCases: Seq[FindTestCase] = Seq(
     FindTestCase(
       description = "finds a seed, the case ensure-risking creates",
       riskingCase = tdAll.riskingCaseSeed.afterStarted,
@@ -194,5 +233,44 @@ extends ISpec:
       description = "does not find an Expired case",
       riskingCase = tdAll.riskingCaseLimitedPartnership.afterExpired,
       expectedFound = false
+    )
+  )
+
+  private lazy val deleteRiskingCompletedTestCases: Seq[DeleteTestCase] = Seq(
+    DeleteTestCase(
+      description = "deletes a RiskingCompleted case",
+      riskingCase = tdAll.riskingCaseLimitedPartnership.afterRiskingCompleted,
+      expectedDeletedCount = 1L,
+      expectedRiskingCaseAfterRun = None
+    ),
+    DeleteTestCase(
+      description = "keeps a seed, the case ensure-risking creates",
+      riskingCase = tdAll.riskingCaseSeed.afterStarted,
+      expectedDeletedCount = 0L,
+      expectedRiskingCaseAfterRun = Some(tdAll.riskingCaseSeed.afterStarted)
+    ),
+    DeleteTestCase(
+      description = "keeps a Started case that has a business type",
+      riskingCase = tdAll.riskingCaseLlp.afterStarted,
+      expectedDeletedCount = 0L,
+      expectedRiskingCaseAfterRun = Some(tdAll.riskingCaseLlp.afterStarted)
+    ),
+    DeleteTestCase(
+      description = "keeps a SentForRisking case",
+      riskingCase = tdAll.riskingCaseLimitedCompany.afterSentForRisking,
+      expectedDeletedCount = 0L,
+      expectedRiskingCaseAfterRun = Some(tdAll.riskingCaseLimitedCompany.afterSentForRisking)
+    ),
+    DeleteTestCase(
+      description = "keeps a SentToMinerva case",
+      riskingCase = tdAll.riskingCaseScottishPartnership.afterSentToMinerva,
+      expectedDeletedCount = 0L,
+      expectedRiskingCaseAfterRun = Some(tdAll.riskingCaseScottishPartnership.afterSentToMinerva)
+    ),
+    DeleteTestCase(
+      description = "keeps an Expired case",
+      riskingCase = tdAll.riskingCaseSoleTrader.afterExpired,
+      expectedDeletedCount = 0L,
+      expectedRiskingCaseAfterRun = Some(tdAll.riskingCaseSoleTrader.afterExpired)
     )
   )
