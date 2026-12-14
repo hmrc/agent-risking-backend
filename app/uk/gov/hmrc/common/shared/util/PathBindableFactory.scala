@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.agentriskingbackend.shared.util
+package uk.gov.hmrc.common.shared.util
 
 import play.api.mvc.PathBindable
-import uk.gov.hmrc.agentriskingbackend.shared.util.SafeEquals.===
+import uk.gov.hmrc.common.shared.util.SafeEquals.===
 
 import scala.reflect.ClassTag
 

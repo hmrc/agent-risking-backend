@@ -17,6 +17,7 @@
 package uk.gov.hmrc.agentriskingbackend.shared.util
 
 import uk.gov.hmrc.agentriskingbackend.testsupport.UnitSpec
+import uk.gov.hmrc.common.shared.util.EnumValues
 
 class EnumValuesSpec
 extends UnitSpec:
