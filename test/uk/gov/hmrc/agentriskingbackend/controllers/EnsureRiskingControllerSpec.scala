@@ -128,23 +128,42 @@ extends ControllerSpec:
     response.json shouldBe Json.parse("""{"riskingDecision":"NOT_REQUIRED"}""")
 
   Seq(
+    "ACCEPTED",
+    "REJECTED",
+    "COMPLETED"
+  ).foreach: etmpRiskingStatus =>
+    s"ensureRisking reads the ETMP risking status $etmpRiskingStatus as completed and answers not required for a date 364 days ago" in:
+      given Request[?] = tdAll.backendRequest
+
+      val response: HttpResponse =
+        httpClient
+          .post(url"$baseUrl/agent-risking-backend/ensure-risking/${tdAll.arn.value}")
+          .withBody(Json.parse(s"""{"reriskStatus":"$etmpRiskingStatus","reriskLastCompleted":"2058-11-26T10:00:00"}"""))
+          .execute[HttpResponse]
+          .futureValue
+
+      response.status shouldBe Status.OK
+      response.json shouldBe Json.parse("""{"riskingDecision":"NOT_REQUIRED"}""")
+
+    s"ensureRisking reads the ETMP risking status $etmpRiskingStatus as completed and answers first time for a date 366 days ago" in:
+      given Request[?] = tdAll.backendRequest
+
+      val response: HttpResponse =
+        httpClient
+          .post(url"$baseUrl/agent-risking-backend/ensure-risking/${tdAll.arn.value}")
+          .withBody(Json.parse(s"""{"reriskStatus":"$etmpRiskingStatus","reriskLastCompleted":"2058-11-24T10:00:00"}"""))
+          .execute[HttpResponse]
+          .futureValue
+
+      response.status shouldBe Status.OK
+      response.json shouldBe Json.parse("""{"riskingDecision":"REQUIRED_FOR_FIRST_TIME","riskingSubmissionDueDate":"2059-12-25"}""")
+
+  Seq(
     BadRequestTestCase(
       description = "returns BAD_REQUEST and creates nothing, for an ETMP risking status it does not know",
       arn = tdAll.arn.value,
       requestBody = """{"reriskStatus":"UNKNOWN"}""",
       expectedMessageStart = "Json validation error List((obj.reriskStatus,List(JsonValidationError(List(Unknown value for EtmpRiskingStatus: 'UNKNOWN')"
-    ),
-    BadRequestTestCase(
-      description = "returns BAD_REQUEST and creates nothing, for the ETMP risking status ACCEPTED",
-      arn = tdAll.arn.value,
-      requestBody = """{"reriskStatus":"ACCEPTED"}""",
-      expectedMessageStart = "Json validation error List((obj.reriskStatus,List(JsonValidationError(List(Unknown value for EtmpRiskingStatus: 'ACCEPTED')"
-    ),
-    BadRequestTestCase(
-      description = "returns BAD_REQUEST and creates nothing, for the ETMP risking status REJECTED",
-      arn = tdAll.arn.value,
-      requestBody = """{"reriskStatus":"REJECTED"}""",
-      expectedMessageStart = "Json validation error List((obj.reriskStatus,List(JsonValidationError(List(Unknown value for EtmpRiskingStatus: 'REJECTED')"
     ),
     BadRequestTestCase(
       description = "returns BAD_REQUEST and creates nothing, for a last completed value that is not a date and time",

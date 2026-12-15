@@ -30,9 +30,11 @@ enum EtmpRiskingStatus(val key: String):
 
 object EtmpRiskingStatus:
   given Format[EtmpRiskingStatus] = Format(
-    _.validate[String].flatMap { string =>
-      EtmpRiskingStatus.values.find(_.key === string).map(JsSuccess(_))
-        .getOrElse(JsError(s"Unknown value for EtmpRiskingStatus: '$string'"))
+    _.validate[String].flatMap {
+      case "ACCEPTED" | "REJECTED" | "COMPLETED" => JsSuccess(EtmpRiskingStatus.Completed)
+      case string =>
+        EtmpRiskingStatus.values.find(_.key === string).map(JsSuccess(_))
+          .getOrElse(JsError(s"Unknown value for EtmpRiskingStatus: '$string'"))
     },
     etmpRiskingStatus => JsString(etmpRiskingStatus.key)
   )
