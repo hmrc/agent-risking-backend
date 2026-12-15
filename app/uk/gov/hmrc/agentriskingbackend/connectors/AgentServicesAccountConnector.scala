@@ -17,53 +17,47 @@
 package uk.gov.hmrc.agentriskingbackend.connectors
 
 import play.api.http.Status.OK
-import play.api.libs.json.Format
 import play.api.libs.json.Json
-import play.api.libs.json.OFormat
-import play.api.mvc.RequestHeader
-import play.api.libs.ws.JsonBodyWritables.writeableOf_JsValue
+import play.api.libs.json.Writes
 import uk.gov.hmrc.agentriskingbackend.config.AppConfig
-import uk.gov.hmrc.http.HttpResponse
-import uk.gov.hmrc.http.StringContextOps
 import uk.gov.hmrc.http.UpstreamErrorResponse
 import uk.gov.hmrc.http.client.HttpClientV2
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
-import uk.gov.hmrc.http.HttpReads.Implicits._
 
 import javax.inject.Inject
 import javax.inject.Singleton
 import scala.concurrent.ExecutionContext
-import scala.concurrent.Future
 
 @Singleton
 class AgentServicesAccountConnector @Inject() (
   http: HttpClientV2,
   appConfig: AppConfig
-)(implicit val ec: ExecutionContext):
+)(using ExecutionContext)
+extends Connector:
 
   val url: String = s"${appConfig.agentServicesAccountBaseUrl}/agent-services-account"
 
-  def updateAgentRecord(agentRecordUpdateRequest: AgentRecordUpdateRequest)(implicit rh: RequestHeader): Future[AgentRecordUpdateResponse] = http
+  def setAgentRecordReriskStatus(reriskStatusRequest: ReriskStatusRequest)(using
+    rh: RequestHeader
+  ): Future[Unit] = http
     .put(url"$url/agent-record-update")
-    .withBody(Json.toJson(agentRecordUpdateRequest))
+    .withBody(Json.toJson(reriskStatusRequest))
     .execute[HttpResponse]
-    .map(response =>
-      response.status match {
-        case OK => Json.parse(response.body).as[AgentRecordUpdateResponse]
+    .map: response =>
+      response.status match
+        case OK => ()
         case e =>
           throw UpstreamErrorResponse(
-            s"[AgentServicesAccountConnector][updateAgentRecord] Error $e unable to put agent record update",
+            s"[AgentServicesAccountConnector][setAgentRecordReriskStatus] Error $e unable to set agent record rerisking status",
             e
           )
-      }
-    )
 
-  case class AgentRecordUpdateRequest(request: String)
 
-  object AgentRecordUpdateRequest:
-    given format: Format[AgentRecordUpdateRequest] = Json.format[AgentRecordUpdateRequest]
+enum ReriskStatusRequest:
+  case PENDING
 
-  case class AgentRecordUpdateResponse(response: String)
-
-  object AgentRecordUpdateResponse:
-    given format: Format[AgentRecordUpdateResponse] = Json.format[AgentRecordUpdateResponse]
+object ReriskStatusRequest:
+  given Writes[ReriskStatusRequest] = Writes {
+    status =>
+      Json.obj("reriskStatus" -> status.toString)
+  }
