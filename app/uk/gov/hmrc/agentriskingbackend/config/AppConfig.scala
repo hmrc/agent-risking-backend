@@ -36,12 +36,6 @@ class AppConfig @Inject() (
 
   val maxDaysToCompleteCheckAndUpdateDetails: Int = config.get[Int]("max-days-to-complete-check-and-update-details")
   val maxDaysBeforeRisking: Int = config.get[Int]("max-days-before-risking")
-  val desBaseUrl: String = servicesConfig.baseUrl("des")
-  val desEnvironment: String = servicesConfig.getString("microservice.services.des.environment")
-  val desAuthToken: String = servicesConfig.getString("microservice.services.des.authorization-token")
 
   val hipBaseUrl: String = servicesConfig.baseUrl("hip")
   val hipAuthToken: String = servicesConfig.getString("microservice.services.hip.authorization-token")
-
-  object HipBusinessPartnerRecord:
-    val isEnabled: Boolean = config.get[Boolean]("hip-business-partner-record.enabled")

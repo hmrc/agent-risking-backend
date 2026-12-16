@@ -21,8 +21,6 @@ import play.api.mvc.Action
 import play.api.mvc.AnyContent
 import play.api.mvc.ControllerComponents
 import uk.gov.hmrc.agentriskingbackend.actions.Actions
-import uk.gov.hmrc.agentriskingbackend.config.AppConfig
-import uk.gov.hmrc.agentriskingbackend.connectors.des.BusinessPartnerRecordConnector
 import uk.gov.hmrc.agentriskingbackend.connectors.hip.HipConnector
 import uk.gov.hmrc.agentriskingbackend.shared.Utr
 
@@ -33,9 +31,7 @@ import javax.inject.Singleton
 class BusinessPartnerRecordController @Inject() (
   cc: ControllerComponents,
   actions: Actions,
-  businessPartnerRecordConnector: BusinessPartnerRecordConnector,
-  hipConnector: HipConnector,
-  appConfig: AppConfig
+  hipConnector: HipConnector
 )
 extends BackendController(cc):
 
@@ -43,15 +39,8 @@ extends BackendController(cc):
     .authorised
     .async:
       implicit request =>
-        if (appConfig.HipBusinessPartnerRecord.isEnabled)
-          hipConnector
-            .getBusinessPartnerRecord(utr)
-            .map:
-              case Some(bpr) => Ok(Json.toJson(bpr))
-              case None => NoContent
-        else
-          businessPartnerRecordConnector
-            .getBusinessPartnerRecord(utr)
-            .map:
-              case Some(bpr) => Ok(Json.toJson(bpr))
-              case None => NoContent
+        hipConnector
+          .getBusinessPartnerRecord(utr)
+          .map:
+            case Some(bpr) => Ok(Json.toJson(bpr))
+            case None => NoContent
