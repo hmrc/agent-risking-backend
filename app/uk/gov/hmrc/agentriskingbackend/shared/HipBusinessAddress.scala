@@ -20,9 +20,7 @@ import play.api.libs.json.Format
 import play.api.libs.json.Json
 import uk.gov.hmrc.agentriskingbackend.shared.util.StringExtensions.replaceCommasWithSpaces
 
-//TODO: rename to HipBusinessAddress when DES connector replaced with HIP connector
-
-final case class DesBusinessAddress(
+final case class HipBusinessAddress(
   addressLine1: String,
   addressLine2: Option[String],
   addressLine3: Option[String] = None,
@@ -40,5 +38,5 @@ final case class DesBusinessAddress(
   )
     .filter(_.nonEmpty).mkString(", ")
 
-object DesBusinessAddress:
-  given format: Format[DesBusinessAddress] = Json.format[DesBusinessAddress]
+object HipBusinessAddress:
+  given format: Format[HipBusinessAddress] = Json.format[HipBusinessAddress]

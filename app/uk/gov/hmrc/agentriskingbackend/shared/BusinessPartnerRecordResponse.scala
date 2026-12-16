@@ -24,7 +24,7 @@ final case class BusinessPartnerRecordResponse(
   organisationName: Option[String],
   agentReferenceNumber: Option[Arn],
   individualName: Option[String],
-  address: DesBusinessAddress,
+  address: HipBusinessAddress,
   emailAddress: Option[String],
   primaryPhoneNumber: Option[String],
   isAnAsaAgent: Boolean

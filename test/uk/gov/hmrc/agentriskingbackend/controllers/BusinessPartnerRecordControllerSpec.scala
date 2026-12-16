@@ -19,10 +19,10 @@ package uk.gov.hmrc.agentriskingbackend.controllers
 import play.api.http.Status
 import play.api.mvc.Request
 import uk.gov.hmrc.agentriskingbackend.shared.BusinessPartnerRecordResponse
-import uk.gov.hmrc.agentriskingbackend.shared.DesBusinessAddress
+import uk.gov.hmrc.agentriskingbackend.shared.HipBusinessAddress
 import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
 import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AuthStubs
-import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.DesStubs
+import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.HipStubs
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
 import uk.gov.hmrc.http.HttpReads.Implicits.given
 import uk.gov.hmrc.http.HttpReads
@@ -32,11 +32,11 @@ import uk.gov.hmrc.http.StringContextOps
 class BusinessPartnerRecordControllerSpec
 extends ControllerSpec:
 
-  val desRegistrationResponse: BusinessPartnerRecordResponse = BusinessPartnerRecordResponse(
+  val hipRegistrationResponse: BusinessPartnerRecordResponse = BusinessPartnerRecordResponse(
     organisationName = Some("Test Company Name"),
     agentReferenceNumber = Some(tdAll.arn),
     individualName = None,
-    address = DesBusinessAddress(
+    address = HipBusinessAddress(
       addressLine1 = "Line 1",
       addressLine2 = Some("Line 2"),
       addressLine3 = None,
@@ -49,12 +49,12 @@ extends ControllerSpec:
     primaryPhoneNumber = Some(tdAll.telephoneNumber.value)
   )
 
-  "getBusinessPartnerRecord by UTR returns Ok and DesRegistrationResponse as Json body" in:
+  "getBusinessPartnerRecord by UTR returns Ok and HipRegistrationResponse as Json body" in:
     given Request[?] = tdAll.backendRequest
     AuthStubs.stubAuthorise()
-    DesStubs.stubGetBusinessPartnerRecord(
+    HipStubs.stubGetBusinessPartnerRecord(
       utr = tdAll.utr,
-      desRegistrationResponse = desRegistrationResponse
+      hipRegistrationResponse = hipRegistrationResponse
     )
     val response =
       httpClient
@@ -62,15 +62,15 @@ extends ControllerSpec:
         .execute[HttpResponse]
         .futureValue
     response.status shouldBe Status.OK
-    val responseAsDesRegistrationResponse = response.json.as[BusinessPartnerRecordResponse]
-    responseAsDesRegistrationResponse shouldBe desRegistrationResponse
+    val responseAsHipRegistrationResponse = response.json.as[BusinessPartnerRecordResponse]
+    responseAsHipRegistrationResponse shouldBe hipRegistrationResponse
     AuthStubs.verifyAuthorise()
-    DesStubs.verifyGetBusinessPartnerRecord(tdAll.utr)
+    HipStubs.verifyGetBusinessPartnerRecord(tdAll.utr)
 
   "getBusinessPartnerRecord by UTR returns NoContent if no records found" in:
     given Request[?] = tdAll.backendRequest
     AuthStubs.stubAuthorise()
-    DesStubs.stubGetBusinessPartnerRecordNotFound(
+    HipStubs.stubGetBusinessPartnerRecordNotFound(
       utr = tdAll.utr
     )
     val response =
@@ -82,4 +82,4 @@ extends ControllerSpec:
 
     response.body shouldBe ""
     AuthStubs.verifyAuthorise()
-    DesStubs.verifyGetBusinessPartnerRecord(tdAll.utr)
+    HipStubs.verifyGetBusinessPartnerRecord(tdAll.utr)
