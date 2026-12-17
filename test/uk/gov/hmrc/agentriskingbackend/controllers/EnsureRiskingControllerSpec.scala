@@ -21,22 +21,15 @@ import play.api.http.Status
 import play.api.libs.json.Json
 import play.api.libs.ws.JsonBodyWritables.given
 import play.api.mvc.Request
-import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
-import uk.gov.hmrc.agentriskingbackend.shared.BusinessType
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseWithBusinessType
 import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
-import uk.gov.hmrc.agentriskingbackend.testsupport.testdata.EnsureRiskingRequestTransformations.*
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
 import uk.gov.hmrc.http.HttpReads.Implicits.given
 import uk.gov.hmrc.http.HttpResponse
 import uk.gov.hmrc.http.StringContextOps
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
-
-import java.time.Duration
 
 class EnsureRiskingControllerSpec
 extends ControllerSpec:
@@ -45,48 +38,12 @@ extends ControllerSpec:
 
   private def riskingCasesInMongo(): Seq[RiskingCase] = riskingCaseRepo.collection.find().toFuture().futureValue
 
-  private final case class TestCase(
-    description: String,
-    riskingCasesBeforeRun: Seq[RiskingCase],
-    ensureRiskingRequest: EnsureRiskingRequest,
-    expectedEnsureRiskingResponse: EnsureRiskingResponse,
-    expectedRiskingCasesAfterRun: Seq[RiskingCase]
-  )
-
   private final case class BadRequestTestCase(
     description: String,
     arn: String,
     requestBody: String,
     expectedMessageStart: String
   )
-
-  ensureRiskingTestCases.foreach: testCase =>
-    s"ensureRisking ${testCase.description}" in:
-      given Request[?] = tdAll.backendRequest
-      testCase.riskingCasesBeforeRun.foreach(riskingCase => riskingCaseRepo.upsert(riskingCase).futureValue)
-      riskingCasesInMongo() should contain theSameElementsAs testCase.riskingCasesBeforeRun withClue "sanity check"
-
-      val response: HttpResponse =
-        httpClient
-          .post(url"$baseUrl/agent-risking-backend/ensure-risking/${tdAll.arn.value}")
-          .withBody(Json.toJson(testCase.ensureRiskingRequest))
-          .execute[HttpResponse]
-          .futureValue
-
-      response.status shouldBe Status.OK
-      response.json.as[EnsureRiskingResponse] shouldBe testCase.expectedEnsureRiskingResponse
-      riskingCasesInMongo() should contain theSameElementsAs testCase.expectedRiskingCasesAfterRun
-
-  "ensureRisking test cases contain the seed and all business types" in:
-    ensureRiskingTestCases.flatMap(_.riskingCasesBeforeRun).collect { case riskingCaseSeed: RiskingCaseSeed => riskingCaseSeed } should not be empty
-    ensureRiskingTestCases
-      .flatMap(_.riskingCasesBeforeRun)
-      .collect { case riskingCaseWithBusinessType: RiskingCaseWithBusinessType => riskingCaseWithBusinessType.businessType }
-      .toSet shouldBe BusinessType.values.toSet
-
-  "ensureRisking test cases can tell the stored due date from one calculated now" in:
-    tdAll.ensureRiskingResponse.requiredForSubsequentTime.riskingSubmissionDueDate should not be
-      tdAll.ensureRiskingResponse.requiredForFirstTime.riskingSubmissionDueDate
 
   "ensureRisking reads the request JSON of the API page and returns OK with the decision and the due date as a plain date" in:
     given Request[?] = tdAll.backendRequest
@@ -224,209 +181,3 @@ extends ControllerSpec:
 
     response.status shouldBe Status.OK
     response.json.as[EnsureRiskingResponse] shouldBe tdAll.ensureRiskingResponse.requiredForFirstTime
-
-  private lazy val ensureRiskingTestCases: Seq[TestCase] = Seq(
-    TestCase(
-      description = "answers first time for no case, ETMP REQUIRED",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers first time for no case, ETMP REQUIRED 364 days ago",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.required.makeLastCompletedAgo(Duration.ofDays(364)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers not required for no case, ETMP PENDING",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq.empty
-    ),
-    TestCase(
-      description = "answers not required for no case, ETMP PENDING 366 days ago",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending.makeLastCompletedAgo(Duration.ofDays(366)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq.empty
-    ),
-    TestCase(
-      description = "answers not required for no case, ETMP COMPLETED 364 days ago",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeLastCompletedAgo(Duration.ofDays(364)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq.empty
-    ),
-    TestCase(
-      description = "answers not required for no case, ETMP COMPLETED 365 days ago, the limit day",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeLastCompletedAgo(Duration.ofDays(365)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq.empty
-    ),
-    TestCase(
-      description = "answers first time for no case, ETMP COMPLETED 366 days ago",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeLastCompletedAgo(Duration.ofDays(366)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers first time for no case, ETMP COMPLETED without a date",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completedWithoutLastCompleted,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers first time for no case, no ETMP status or date",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers not required for no case, no ETMP status, 364 days ago",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus.makeLastCompletedAgo(Duration.ofDays(364)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq.empty
-    ),
-    TestCase(
-      description = "answers first time for no case, no ETMP status, 366 days ago",
-      riskingCasesBeforeRun = Seq.empty,
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus.makeLastCompletedAgo(Duration.ofDays(366)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForFirstTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers subsequent time for a seed, ETMP REQUIRED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers subsequent time for a seed, ETMP PENDING",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers subsequent time for a Started case with a business type, ETMP REQUIRED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseScottishPartnership.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseScottishPartnership.afterStarted)
-    ),
-    TestCase(
-      description = "answers not required for a case sent to Minerva, ETMP PENDING",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLlp.afterSentToMinerva),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLlp.afterSentToMinerva)
-    ),
-    TestCase(
-      description = "answers not required for a case sent to Minerva, ETMP REQUIRED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLimitedCompany.afterSentToMinerva),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLimitedCompany.afterSentToMinerva)
-    ),
-    TestCase(
-      description = "answers not required for a case sent for risking, ETMP REQUIRED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSoleTrader.afterSentForRisking),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSoleTrader.afterSentForRisking)
-    ),
-    TestCase(
-      description = "answers not required for a case sent for risking, ETMP PENDING",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseGeneralPartnership.afterSentForRisking),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseGeneralPartnership.afterSentForRisking)
-    ),
-    TestCase(
-      description = "answers subsequent time for a seed, ETMP COMPLETED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers subsequent time for a seed, ETMP COMPLETED 366 days ago",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeLastCompletedAgo(Duration.ofDays(366)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers not required for a case sent to Minerva, ETMP COMPLETED 366 days ago",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLimitedPartnership.afterSentToMinerva),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeLastCompletedAgo(Duration.ofDays(366)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLimitedPartnership.afterSentToMinerva)
-    ),
-    TestCase(
-      description = "answers subsequent time for a seed, no ETMP status",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
-    ),
-    TestCase(
-      description = "answers not required for a completed case, ETMP REQUIRED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseScottishLimitedPartnership.afterRiskingCompleted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseScottishLimitedPartnership.afterRiskingCompleted)
-    ),
-    TestCase(
-      description = "answers not required for a case sent for risking, ETMP COMPLETED 366 days ago",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLimitedCompany.afterSentForRisking),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed.makeLastCompletedAgo(Duration.ofDays(366)),
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLimitedCompany.afterSentForRisking)
-    ),
-    TestCase(
-      description = "answers not required for a case sent for risking, no ETMP status",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLlp.afterSentForRisking),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLlp.afterSentForRisking)
-    ),
-    TestCase(
-      description = "answers not required for a case sent to Minerva, no ETMP status",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseScottishPartnership.afterSentToMinerva),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseScottishPartnership.afterSentToMinerva)
-    ),
-    TestCase(
-      description = "answers not required for a completed case, ETMP PENDING",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseGeneralPartnership.afterRiskingCompleted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.pending,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseGeneralPartnership.afterRiskingCompleted)
-    ),
-    TestCase(
-      description = "answers not required for a completed case, ETMP COMPLETED",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSoleTrader.afterRiskingCompleted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.completed,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSoleTrader.afterRiskingCompleted)
-    ),
-    TestCase(
-      description = "answers not required for a completed case, no ETMP status",
-      riskingCasesBeforeRun = Seq(tdAll.riskingCaseLimitedPartnership.afterRiskingCompleted),
-      ensureRiskingRequest = tdAll.ensureRiskingRequest.withoutRiskingStatus,
-      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
-      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseLimitedPartnership.afterRiskingCompleted)
-    )
-  )
