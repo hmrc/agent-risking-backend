@@ -22,10 +22,6 @@ import play.api.mvc.ControllerComponents
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.services.EnsureRiskingService
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
-import uk.gov.hmrc.agentriskingbackend.model.EtmpRiskingStatus
-import uk.gov.hmrc.agentriskingbackend.model.RiskingDecision
-import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
-import uk.gov.hmrc.agentriskingbackend.services.AgentRecordService
 import uk.gov.hmrc.agentriskingbackend.shared.Arn
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 
@@ -36,11 +32,6 @@ import scala.concurrent.Future
 @Singleton()
 class EnsureRiskingController @Inject() (
   cc: ControllerComponents,
-                                          appConfig: AppConfig,
-                                          riskingCaseRepo: RiskingCaseRepo,
-                                          riskingCaseReferenceGenerator: RiskingCaseReferenceGenerator,
-                                          agentRecordService: AgentRecordService,
-                                          clock: Clock,
   ensureRiskingService: EnsureRiskingService
 )
 extends BackendController(cc):

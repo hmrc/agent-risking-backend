@@ -49,6 +49,7 @@ class EnsureRiskingService @Inject() (
   appConfig: AppConfig,
   riskingCaseRepo: RiskingCaseRepo,
   riskingCaseReferenceGenerator: RiskingCaseReferenceGenerator,
+  agentRecordService: AgentRecordService,
   clock: Clock
 )(using ExecutionContext)
 extends RequestAwareLogging:
@@ -66,7 +67,12 @@ extends RequestAwareLogging:
           // If there is a risking case, its state decides the answer
           case Some(riskingCase) => Future.successful(makeEnsureRiskingResponseForRiskingCase(riskingCase))
           // If there is no risking case in the repo, we check that the agent is selected for risking and if so we create a risking case
-          case None if isSelectedForRisking(ensureRiskingRequest) => createRiskingCase(arn)
+          case None if isSelectedForRisking(ensureRiskingRequest) =>
+            for
+              ensureRiskingResponse <- createRiskingCase(arn)
+              _ <- agentRecordService.setReriskingStatusPending
+            yield
+              ensureRiskingResponse
           // Otherwise there is no risking case so we return not required
           case None => Future.successful(notRequired)
       _ = logger.info(ensureRiskingLogMessage(
