@@ -55,8 +55,6 @@ extends BackendController(cc):
             Ok(Json.toJson(ensureRiskingResponse))
           )
 
-  def markStarted(arn: Arn): Action[AnyContent] = markRiskingCase(arn, RiskingCaseState.Started)
-
   def markSentToMinerva(arn: Arn): Action[AnyContent] = markRiskingCase(arn, RiskingCaseState.SentToMinerva)
 
   def markRiskingCompleted(arn: Arn): Action[AnyContent] = markRiskingCase(arn, RiskingCaseState.RiskingCompleted)

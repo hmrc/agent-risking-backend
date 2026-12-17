@@ -21,7 +21,6 @@ import play.api.mvc.Action
 import play.api.mvc.ControllerComponents
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.services.EnsureRiskingService
-import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
 import uk.gov.hmrc.agentriskingbackend.shared.Arn
 import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
 

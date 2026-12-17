@@ -66,7 +66,8 @@ extends RequestAwareLogging:
         maybeRiskingCase match
           // If there is a risking case, its state decides the answer
           case Some(riskingCase) => Future.successful(makeEnsureRiskingResponseForRiskingCase(riskingCase))
-          // If there is no risking case in the repo, we check that the agent is selected for risking and if so we create a risking case
+          // If there is no risking case in the repo, we check that the agent is selected for risking and if
+          // so we create a risking case and set the upstream ETMP status to pending
           case None if isSelectedForRisking(ensureRiskingRequest) =>
             for
               ensureRiskingResponse <- createRiskingCase(arn)
