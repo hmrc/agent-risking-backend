@@ -46,5 +46,6 @@ object AgentServicesAccountStubs:
     count = count
   )
 
-  private def expectedRequestBody(reriskStatusRequest: ReriskStatusRequest): StringValuePattern =
-    wm.equalToJson(Json.stringify(Json.toJson(reriskStatusRequest)))
+  private def expectedRequestBody(
+    reriskStatusRequest: ReriskStatusRequest
+  ): StringValuePattern = wm.equalToJson(Json.stringify(Json.toJson(reriskStatusRequest)))

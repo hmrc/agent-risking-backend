@@ -34,8 +34,17 @@ extends ISpec:
         reriskStatusRequest = ReriskStatusRequest.PENDING,
         responseStatus = Status.OK
       )
-
       agentRecordService.setReriskingStatusPending.futureValue shouldBe ()
 
+      AgentServicesAccountStubs.verifySetAgentRecordReriskStatus(ReriskStatusRequest.PENDING)
+
+    "throw an upstream error when agent services account returns an error" in:
+      AgentServicesAccountStubs.stubSetAgentRecordReriskStatus(
+        reriskStatusRequest = ReriskStatusRequest.PENDING,
+        responseStatus = Status.INTERNAL_SERVER_ERROR
+      )
+
+      val exception = agentRecordService.setReriskingStatusPending.failed.futureValue
+      exception shouldBe a[Throwable] withClue "throws upstream error response"
       AgentServicesAccountStubs.verifySetAgentRecordReriskStatus(ReriskStatusRequest.PENDING)
   }

@@ -71,8 +71,7 @@ extends RequestAwareLogging:
             for
               ensureRiskingResponse <- createRiskingCase(arn)
               _ <- agentRecordService.setReriskingStatusPending
-            yield
-              ensureRiskingResponse
+            yield ensureRiskingResponse
           // Otherwise there is no risking case so we return not required
           case None => Future.successful(notRequired)
       _ = logger.info(ensureRiskingLogMessage(

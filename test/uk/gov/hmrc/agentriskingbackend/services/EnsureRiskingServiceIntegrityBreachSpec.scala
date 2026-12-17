@@ -16,7 +16,8 @@
 
 package uk.gov.hmrc.agentriskingbackend.services
 
-import ch.qos.logback.classic.{Level, LoggerContext}
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import org.mongodb.scala.ObservableFuture
@@ -31,6 +32,7 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.shared.BusinessType
 import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
+import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AgentServicesAccountStubs
 import uk.gov.hmrc.common.shared.util.SafeEquals.===
 
 import scala.jdk.CollectionConverters.*
@@ -82,6 +84,7 @@ extends ISpec:
 
   integrityBreachTestCases.foreach: testCase =>
     s"processEnsureRiskingRequest ${testCase.description}" in:
+      AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
       testCase.riskingCasesBeforeRun.foreach(riskingCase => riskingCaseRepo.upsert(riskingCase).futureValue)
       riskingCasesInMongo() should contain theSameElementsAs testCase.riskingCasesBeforeRun withClue "sanity check"
       val listAppender: ListAppender[ILoggingEvent] = attachListAppender()
