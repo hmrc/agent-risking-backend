@@ -14,42 +14,39 @@
  * limitations under the License.
  */
 
-package uk.gov.hmrc.agentriskingbackend.controllers
+package uk.gov.hmrc.agentriskingbackend.services
 
-import ch.qos.logback.classic.Level
-import ch.qos.logback.classic.LoggerContext
+import ch.qos.logback.classic.{Level, LoggerContext}
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import org.mongodb.scala.ObservableFuture
 import org.slf4j.LoggerFactory
-import play.api.http.Status
-import play.api.libs.json.Json
-import play.api.libs.ws.JsonBodyWritables.given
-import play.api.mvc.Request
+import play.api.mvc.RequestHeader
+import play.api.test.FakeRequest
 import uk.gov.hmrc.agentriskingbackend.dataintegrity.IntegrityBreach
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
-import uk.gov.hmrc.agentriskingbackend.shared.BusinessType
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
-import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseWithBusinessType
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
+import uk.gov.hmrc.agentriskingbackend.shared.BusinessType
+import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
 import uk.gov.hmrc.common.shared.util.SafeEquals.===
-import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
-import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
-import uk.gov.hmrc.http.HttpReads.Implicits.given
-import uk.gov.hmrc.http.HttpResponse
-import uk.gov.hmrc.http.StringContextOps
 
 import scala.jdk.CollectionConverters.*
 
-class EnsureRiskingControllerIntegrityBreachSpec
-extends ControllerSpec:
+class EnsureRiskingServiceIntegrityBreachSpec
+extends ISpec:
+
+  private lazy val ensureRiskingService: EnsureRiskingService = app.injector.instanceOf[EnsureRiskingService]
+
+  private given RequestHeader = FakeRequest()
 
   private lazy val riskingCaseRepo: RiskingCaseRepo = app.injector.instanceOf[RiskingCaseRepo]
 
   private def riskingCasesInMongo(): Seq[RiskingCase] = riskingCaseRepo.collection.find().toFuture().futureValue
 
-  private val controllerLoggerName: String = classOf[EnsureRiskingController].getName
+  private val serviceLoggerName: String = classOf[EnsureRiskingService].getName
 
   private def loggerContext(): LoggerContext =
     LoggerFactory.getILoggerFactory match
@@ -58,7 +55,7 @@ extends ControllerSpec:
 
   private def attachListAppender(): ListAppender[ILoggingEvent] =
     val context: LoggerContext = loggerContext()
-    val logbackLogger: ch.qos.logback.classic.Logger = context.getLogger(controllerLoggerName)
+    val logbackLogger: ch.qos.logback.classic.Logger = context.getLogger(serviceLoggerName)
     val listAppender: ListAppender[ILoggingEvent] = ListAppender[ILoggingEvent]()
     listAppender.setContext(context)
     listAppender.start()
@@ -67,7 +64,7 @@ extends ControllerSpec:
     listAppender
 
   private def detachAppender(listAppender: ListAppender[ILoggingEvent]): Unit =
-    val _ = loggerContext().getLogger(controllerLoggerName).detachAppender(listAppender)
+    val _ = loggerContext().getLogger(serviceLoggerName).detachAppender(listAppender)
 
   private def errorMessages(listAppender: ListAppender[ILoggingEvent]): Seq[String] = listAppender
     .list
@@ -84,31 +81,23 @@ extends ControllerSpec:
   )
 
   integrityBreachTestCases.foreach: testCase =>
-    s"ensureRisking ${testCase.description}" in:
-      given Request[?] = tdAll.backendRequest
+    s"processEnsureRiskingRequest ${testCase.description}" in:
       testCase.riskingCasesBeforeRun.foreach(riskingCase => riskingCaseRepo.upsert(riskingCase).futureValue)
       riskingCasesInMongo() should contain theSameElementsAs testCase.riskingCasesBeforeRun withClue "sanity check"
       val listAppender: ListAppender[ILoggingEvent] = attachListAppender()
 
       try
-        val response: HttpResponse =
-          httpClient
-            .post(url"$baseUrl/agent-risking-backend/ensure-risking/${tdAll.arn.value}")
-            .withBody(Json.toJson(testCase.ensureRiskingRequest))
-            .execute[HttpResponse]
-            .futureValue
-
-        response.status shouldBe Status.OK
+        ensureRiskingService.processEnsureRiskingRequest(tdAll.arn, testCase.ensureRiskingRequest).futureValue
         errorMessages(listAppender) shouldBe testCase.expectedErrorMessages
       finally
         detachAppender(listAppender)
 
-  "ensureRisking test cases report every integrity breach" in:
+  "processEnsureRiskingRequest test cases report every integrity breach" in:
     IntegrityBreach.values.foreach: integrityBreach =>
       integrityBreachTestCases.flatMap(_.expectedErrorMessages).count(_.contains(s"Integrity breach $integrityBreach ")) should be > 0 withClue
         s"integrityBreach=$integrityBreach"
 
-  "ensureRisking test cases contain the seed and all business types" in:
+  "processEnsureRiskingRequest test cases contain the seed and all business types" in:
     integrityBreachTestCases.flatMap(_.riskingCasesBeforeRun).collect { case riskingCaseSeed: RiskingCaseSeed => riskingCaseSeed } should not be empty
     integrityBreachTestCases
       .flatMap(_.riskingCasesBeforeRun)
