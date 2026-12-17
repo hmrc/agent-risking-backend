@@ -16,11 +16,14 @@
 
 package uk.gov.hmrc.agentriskingbackend.testonly.controllers
 
+import play.api.libs.json.Json
 import play.api.mvc.Action
 import play.api.mvc.AnyContent
 import play.api.mvc.ControllerComponents
 import uk.gov.hmrc.agentriskingbackend.actions.Actions
+import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
+import uk.gov.hmrc.agentriskingbackend.services.EnsureRiskingService
 import uk.gov.hmrc.agentriskingbackend.services.RiskingCaseDeletionService
 import uk.gov.hmrc.agentriskingbackend.shared.*
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
@@ -35,11 +38,24 @@ class TestRiskingCaseController @Inject() (
   cc: ControllerComponents,
   actions: Actions,
   riskingCaseRepo: RiskingCaseRepo,
-  riskingCaseDeletionService: RiskingCaseDeletionService
+  riskingCaseDeletionService: RiskingCaseDeletionService,
+  ensureRiskingService: EnsureRiskingService
 )
 extends BackendController(cc):
 
   given ExecutionContext = controllerComponents.executionContext
+
+  def createInitialRiskingCase(arn: Arn): Action[AnyContent] = actions
+    .default
+    .async:
+      implicit request =>
+        val ensureRiskingRequest = EnsureRiskingRequest(reriskStatus = None, reriskLastCompleted = None)
+        ensureRiskingService.processEnsureRiskingRequest(arn, ensureRiskingRequest)
+          .map(ensureRiskingResponse =>
+            Ok(Json.toJson(ensureRiskingResponse))
+          )
+
+  def markStarted(arn: Arn): Action[AnyContent] = markRiskingCase(arn, RiskingCaseState.Started)
 
   def markSentToMinerva(arn: Arn): Action[AnyContent] = markRiskingCase(arn, RiskingCaseState.SentToMinerva)
 

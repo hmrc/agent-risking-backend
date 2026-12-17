@@ -45,10 +45,12 @@ extends Connector:
     .execute[HttpResponse]
     .map: response =>
       response.status match
-        case OK => ()
+        case OK =>
+          logger.info(s"[AgentServicesAccountConnector][setAgentRecordReriskStatus] Successfully set agent record rerisking status to pending")
+          ()
         case e =>
           throw UpstreamErrorResponse(
-            s"[AgentServicesAccountConnector][setAgentRecordReriskStatus] Error $e unable to set agent record rerisking status",
+            s"[AgentServicesAccountConnector][setAgentRecordReriskStatus] Error $e unable to set agent record rerisking status: ${response.body}",
             e
           )
 
