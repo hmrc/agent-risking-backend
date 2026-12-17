@@ -52,7 +52,6 @@ extends Connector:
             e
           )
 
-
 enum ReriskStatusRequest:
   case PENDING
 
