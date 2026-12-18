@@ -28,6 +28,7 @@ import play.api.test.DefaultTestServerFactory
 import play.api.test.TestServerFactory
 import play.core.server.ServerConfig
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
+import uk.gov.hmrc.agentriskingbackend.repository.RiskingCasesSeenRepo
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReferenceGenerator
 import uk.gov.hmrc.agentriskingbackend.testsupport.RichMatchers
@@ -102,6 +103,7 @@ extends AnyFreeSpecLike,
     super.beforeEach()
     dropDatabase()
     val _ = app.injector.instanceOf[RiskingCaseRepo].ensureIndexes().futureValue
+    val _ = app.injector.instanceOf[RiskingCasesSeenRepo].ensureIndexes().futureValue
   }
 
 object ISpec:
