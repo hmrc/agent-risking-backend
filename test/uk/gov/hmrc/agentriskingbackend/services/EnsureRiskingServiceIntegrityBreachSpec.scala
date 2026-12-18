@@ -16,7 +16,8 @@
 
 package uk.gov.hmrc.agentriskingbackend.services
 
-import ch.qos.logback.classic.{Level, LoggerContext}
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.LoggerContext
 import ch.qos.logback.classic.spi.ILoggingEvent
 import ch.qos.logback.core.read.ListAppender
 import org.mongodb.scala.ObservableFuture
