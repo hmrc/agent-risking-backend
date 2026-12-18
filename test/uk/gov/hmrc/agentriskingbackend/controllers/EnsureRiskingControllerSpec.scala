@@ -25,6 +25,7 @@ import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
+import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AgentServicesAccountStubs
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
 import uk.gov.hmrc.http.HttpReads.Implicits.given
 import uk.gov.hmrc.http.HttpResponse
@@ -47,6 +48,7 @@ extends ControllerSpec:
 
   "ensureRisking reads the request JSON of the API page and returns OK with the decision and the due date as a plain date" in:
     given Request[?] = tdAll.backendRequest
+    AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
 
     val response: HttpResponse =
       httpClient
@@ -60,6 +62,7 @@ extends ControllerSpec:
 
   "ensureRisking reads a request JSON with no fields and returns OK with required for the first time and the due date" in:
     given Request[?] = tdAll.backendRequest
+    AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
 
     val response: HttpResponse =
       httpClient
@@ -104,6 +107,7 @@ extends ControllerSpec:
 
     s"ensureRisking reads the ETMP risking status $etmpRiskingStatus as completed and answers first time for a date 366 days ago" in:
       given Request[?] = tdAll.backendRequest
+      AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
 
       val response: HttpResponse =
         httpClient
@@ -171,6 +175,7 @@ extends ControllerSpec:
 
   "ensureRisking returns OK for a call that has no Authorization header" in:
     given Request[?] = tdAll.requestNotLoggedIn
+    AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
 
     val response: HttpResponse =
       httpClient

@@ -21,6 +21,7 @@ import play.api.mvc.RequestHeader
 import play.api.test.FakeRequest
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingResponse
+import uk.gov.hmrc.agentriskingbackend.model.RiskingDecision
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
 import uk.gov.hmrc.agentriskingbackend.shared.BusinessType
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
@@ -28,6 +29,7 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseWithBusinessType
 import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
 import uk.gov.hmrc.agentriskingbackend.testsupport.testdata.EnsureRiskingRequestTransformations.*
+import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AgentServicesAccountStubs
 
 import java.time.Duration
 
@@ -51,6 +53,7 @@ extends ISpec:
 
   ensureRiskingTestCases.foreach: testCase =>
     s"processEnsureRiskingRequest ${testCase.description}" in:
+      AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
       testCase.riskingCasesBeforeRun.foreach(riskingCase => riskingCaseRepo.upsert(riskingCase).futureValue)
       riskingCasesInMongo() should contain theSameElementsAs testCase.riskingCasesBeforeRun withClue "sanity check"
 
@@ -58,6 +61,13 @@ extends ISpec:
 
       response shouldBe testCase.expectedEnsureRiskingResponse
       riskingCasesInMongo() should contain theSameElementsAs testCase.expectedRiskingCasesAfterRun
+      val expectedUpdateCount =
+        testCase.expectedEnsureRiskingResponse.riskingDecision match
+          case RiskingDecision.RequiredForFirstTime => 1
+          case _ => 0
+      AgentServicesAccountStubs.verifySetAgentRecordReriskStatus(
+        count = expectedUpdateCount
+      )
 
   "processEnsureRiskingRequest test cases contain the seed and all business types" in:
     ensureRiskingTestCases.flatMap(_.riskingCasesBeforeRun).collect { case riskingCaseSeed: RiskingCaseSeed => riskingCaseSeed } should not be empty
