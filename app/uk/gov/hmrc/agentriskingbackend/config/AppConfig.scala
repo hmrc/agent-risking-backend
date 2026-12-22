@@ -40,3 +40,5 @@ class AppConfig @Inject() (
   val hipBaseUrl: String = servicesConfig.baseUrl("hip")
   val hipAuthToken: String = servicesConfig.getString("microservice.services.hip.authorization-token")
   val agentServicesAccountBaseUrl: String = servicesConfig.baseUrl("agent-services-account")
+
+  val actCaseLimit: Option[Int] = config.getOptional[Int]("act.case-limit")
