@@ -18,6 +18,8 @@ package uk.gov.hmrc.agentriskingbackend.model
 
 import play.api.libs.json.Json
 import play.api.libs.json.OFormat
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
+import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 
 import java.time.LocalDate
 
@@ -27,4 +29,28 @@ final case class EnsureRiskingResponse(
 )
 
 object EnsureRiskingResponse:
+
   given OFormat[EnsureRiskingResponse] = Json.format[EnsureRiskingResponse]
+
+  val notRequired: EnsureRiskingResponse = EnsureRiskingResponse(
+    riskingDecision = RiskingDecision.NotRequired,
+    riskingSubmissionDueDate = None
+  )
+
+  def requiredForFirstTime(riskingCase: RiskingCase): EnsureRiskingResponse = EnsureRiskingResponse(
+    riskingDecision = RiskingDecision.RequiredForFirstTime,
+    riskingSubmissionDueDate = Some(riskingCase.riskingSubmissionDueDate)
+  )
+
+  def requiredForSubsequentTime(riskingCase: RiskingCase): EnsureRiskingResponse = EnsureRiskingResponse(
+    riskingDecision = RiskingDecision.RequiredForSubsequentTime,
+    riskingSubmissionDueDate = Some(riskingCase.riskingSubmissionDueDate)
+  )
+
+  def forRiskingCase(riskingCase: RiskingCase): EnsureRiskingResponse =
+    riskingCase.riskingCaseState match
+      case RiskingCaseState.Started => EnsureRiskingResponse.requiredForSubsequentTime(riskingCase)
+      case RiskingCaseState.SentForRisking => EnsureRiskingResponse.notRequired
+      case RiskingCaseState.SentToMinerva => EnsureRiskingResponse.notRequired
+      case RiskingCaseState.RiskingCompleted => EnsureRiskingResponse.notRequired
+      case RiskingCaseState.Expired => throw new IllegalStateException(s"Risking case ${riskingCase.riskingCaseReference.value} is Expired, not in progress")
