@@ -16,10 +16,13 @@
 
 package uk.gov.hmrc.agentriskingbackend.services
 
+import play.api.mvc.RequestHeader
 import uk.gov.hmrc.agentriskingbackend.config.AppConfig
 import uk.gov.hmrc.agentriskingbackend.model.EtmpRiskingStatus
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
+import uk.gov.hmrc.agentriskingbackend.shared.Arn
+import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogging
 
 import java.time.Instant
 import java.time.Clock
@@ -31,11 +34,15 @@ class SelectForRiskingService @Inject (
   appConfig: AppConfig,
   riskingCaseRepo: RiskingCaseRepo,
   clock: Clock
-)(using ExecutionContext):
+)(using ExecutionContext)
+extends RequestAwareLogging:
 
-  def selectForRisking(ensureRiskingRequest: EnsureRiskingRequest): Future[Boolean] =
+  def selectForRisking(
+    arn: Arn,
+    ensureRiskingRequest: EnsureRiskingRequest
+  )(using RequestHeader): Future[Boolean] =
     ensureRiskingRequest.reriskStatus match
-      case Some(EtmpRiskingStatus.Completed) | None if isDueForRisking(ensureRiskingRequest) => isBelowDailyLimit()
+      case Some(EtmpRiskingStatus.Completed) | None if isDueForRisking(ensureRiskingRequest) => isBelowDailyLimit(arn)
 
       case Some(EtmpRiskingStatus.Pending | EtmpRiskingStatus.Completed) | None => Future.successful(false)
 
@@ -50,7 +57,10 @@ class SelectForRiskingService @Inject (
           .isBefore(Instant.now(clock).atZone(AppConfig.zoneId).toLocalDate)
       case None => true
 
-  private def isBelowDailyLimit(): Future[Boolean] =
+  private def isBelowDailyLimit(arn: Arn)(using RequestHeader): Future[Boolean] = riskingCaseRepo.countCreatedToday().map: riskingCasesCreatedToday =>
     appConfig.actCaseLimit match
-      case None | Some(0) => Future.successful(true)
-      case Some(limit) => riskingCaseRepo.countCreatedToday().map(_ < limit)
+      case None | Some(0) => true
+      case Some(limit) if riskingCasesCreatedToday < limit => true
+      case Some(limit) =>
+        logger.info(s"Risking case not created for ${arn.value}: daily limit reached, $riskingCasesCreatedToday risking cases created today, limit $limit")
+        false

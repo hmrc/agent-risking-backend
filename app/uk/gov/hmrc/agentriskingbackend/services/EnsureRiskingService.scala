@@ -75,7 +75,7 @@ extends RequestAwareLogging:
   private def handleNewRiskingCase(
     ensureRiskingRequest: EnsureRiskingRequest,
     arn: Arn
-  )(using RequestHeader): Future[EnsureRiskingResponse] = selectForRiskingService.selectForRisking(ensureRiskingRequest).flatMap: selected =>
+  )(using RequestHeader): Future[EnsureRiskingResponse] = selectForRiskingService.selectForRisking(arn, ensureRiskingRequest).flatMap: selected =>
     // If there is no risking case in the repo, we check that the agent is selected for risking and if so we create a risking case
     // Otherwise there is no risking case so we return not required
     if !selected then Future.successful(EnsureRiskingResponse.notRequired)
