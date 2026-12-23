@@ -16,11 +16,14 @@
 
 package uk.gov.hmrc.agentriskingbackend.repository
 
+import org.bson.conversions.Bson
+import org.mongodb.scala.bson.BsonDateTime
 import org.mongodb.scala.model.Filters
 import org.mongodb.scala.model.IndexModel
 import org.mongodb.scala.model.IndexOptions
 import org.mongodb.scala.model.Indexes
 import play.api.libs.json.OFormat
+import uk.gov.hmrc.agentriskingbackend.config.AppConfig
 import uk.gov.hmrc.agentriskingbackend.repository.Repo.IdExtractor
 import uk.gov.hmrc.agentriskingbackend.repository.Repo.IdString
 import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepoHelp.given
@@ -33,6 +36,9 @@ import uk.gov.hmrc.mongo.MongoComponent
 import uk.gov.hmrc.mongo.play.json.Codecs
 import uk.gov.hmrc.mongo.play.json.formats.MongoJavatimeFormats
 
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 import scala.concurrent.ExecutionContext
@@ -40,7 +46,8 @@ import scala.concurrent.Future
 
 @Singleton
 final class RiskingCaseRepo @Inject() (
-  mongoComponent: MongoComponent
+  mongoComponent: MongoComponent,
+  clock: Clock
 )(using ec: ExecutionContext)
 extends Repo[RiskingCaseReference, RiskingCase](
   collectionName = RiskingCaseRepo.collectionName,
@@ -74,6 +81,21 @@ extends Repo[RiskingCaseReference, RiskingCase](
     .toFuture()
     .map(_.getDeletedCount)
 
+  def countCreatedToday(): Future[Long] =
+    val today: LocalDate = Instant.now(clock).atZone(AppConfig.zoneId).toLocalDate
+    collection
+      .countDocuments(
+        filter = isOnOrAfter(FieldNames.createdAt, today)
+      )
+      .toFuture()
+
+  private def isOnOrAfter(
+    fieldName: String,
+    date: LocalDate
+  ): Bson = Filters.gte(fieldName, startOfDay(date))
+
+  private def startOfDay(date: LocalDate): BsonDateTime = BsonDateTime(date.atStartOfDay(AppConfig.zoneId).toInstant.toEpochMilli)
+
 object RiskingCaseRepo:
 
   val collectionName = "risking-case"
@@ -95,5 +117,10 @@ object RiskingCaseRepoHelp:
       indexOptions = IndexOptions()
         .unique(true)
         .name("arn_index")
+    ),
+    IndexModel(
+      keys = Indexes.ascending(FieldNames.createdAt),
+      indexOptions = IndexOptions()
+        .name("createdAt_index")
     )
   )

@@ -26,6 +26,7 @@ trait TdRiskingCaseSeed { dependencies: (TdBase & TdRiskingCaseTime) =>
 
   def nextRiskingCaseReference: RiskingCaseReference = RiskingCaseReference("RISREF234")
   def arnOfAnotherAgent: Arn = Arn("TARN0000002")
+  def riskingCaseReferenceOfAnotherAgent: RiskingCaseReference = RiskingCaseReference("RISREF345")
 
   object riskingCaseSeed:
 
@@ -42,6 +43,16 @@ trait TdRiskingCaseSeed { dependencies: (TdBase & TdRiskingCaseTime) =>
     val afterStarted: RiskingCaseSeed = RiskingCaseSeed(
       riskingCaseReference = dependencies.nextRiskingCaseReference,
       arn = dependencies.arn,
+      createdAt = dependencies.nextRiskingCaseCreatedAt,
+      riskingCaseState = RiskingCaseState.Started,
+      riskingSubmissionDueDate = dependencies.nextRiskingSubmissionDueDate
+    )
+
+  object riskingCaseSeedOfAnotherAgent:
+
+    val afterStarted: RiskingCaseSeed = RiskingCaseSeed(
+      riskingCaseReference = dependencies.riskingCaseReferenceOfAnotherAgent,
+      arn = dependencies.arnOfAnotherAgent,
       createdAt = dependencies.nextRiskingCaseCreatedAt,
       riskingCaseState = RiskingCaseState.Started,
       riskingSubmissionDueDate = dependencies.nextRiskingSubmissionDueDate

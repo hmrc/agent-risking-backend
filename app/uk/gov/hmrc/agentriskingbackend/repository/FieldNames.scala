@@ -21,3 +21,4 @@ object FieldNames:
   val _id: String = "_id"
   val arn: String = "arn"
   val riskingCaseState: String = "riskingCaseState"
+  val createdAt: String = "createdAt"
