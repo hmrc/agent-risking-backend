@@ -26,7 +26,8 @@ import java.time.format.DateTimeFormatter
 final case class EnsureRiskingRequest(
   reriskStatus: Option[EtmpRiskingStatus],
   reriskLastCompleted: Option[LocalDateTime]
-)
+):
+  val etmpRiskingStatusKey: String = reriskStatus.fold("missing")(_.key)
 
 object EnsureRiskingRequest:
 

@@ -25,7 +25,9 @@ import org.mongodb.scala.model.Filters
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 import uk.gov.hmrc.agentriskingbackend.testsupport.ISpec
+import uk.gov.hmrc.agentriskingbackend.testsupport.testdata.RiskingCaseSeedTransformations.*
 
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -52,6 +54,12 @@ extends ISpec:
     riskingCase: RiskingCase,
     expectedNextRiskingCaseSaved: Boolean,
     expectedRiskingCaseInProgressAfterRun: RiskingCase
+  )
+
+  private final case class CountTestCase(
+    description: String,
+    riskingCases: Seq[RiskingCase],
+    expectedCount: Long
   )
 
   findStartedTestCases.foreach: testCase =>
@@ -85,6 +93,12 @@ extends ISpec:
 
   "deleteRiskingCompleted test cases contain all risking case states" in:
     deleteRiskingCompletedTestCases.map(_.riskingCase.riskingCaseState).toSet shouldBe RiskingCaseState.values.toSet
+
+  countCreatedTodayTestCases.foreach: testCase =>
+    s"countCreatedToday ${testCase.description}" in:
+      testCase.riskingCases.foreach(riskingCase => repo.upsert(riskingCase).futureValue)
+
+      repo.countCreatedToday().futureValue shouldBe testCase.expectedCount
 
   "findById finds a case by its risking case reference" in:
     repo.upsert(tdAll.riskingCaseSeed.afterStarted).futureValue
@@ -272,5 +286,43 @@ extends ISpec:
       riskingCase = tdAll.riskingCaseSoleTrader.afterExpired,
       expectedDeletedCount = 0L,
       expectedRiskingCaseAfterRun = Some(tdAll.riskingCaseSoleTrader.afterExpired)
+    )
+  )
+
+  private lazy val countCreatedTodayTestCases: Seq[CountTestCase] = Seq(
+    CountTestCase(
+      description = "counts nothing when there are no cases",
+      riskingCases = Seq.empty,
+      expectedCount = 0L
+    ),
+    CountTestCase(
+      description = "counts a seed created now",
+      riskingCases = Seq(tdAll.nextRiskingCaseSeed.afterStarted),
+      expectedCount = 1L
+    ),
+    CountTestCase(
+      description = "counts a seed created earlier today, just after midnight",
+      riskingCases = Seq(tdAll.nextRiskingCaseSeed.afterStarted.makeCreatedAgo(Duration.ofHours(16))),
+      expectedCount = 1L
+    ),
+    CountTestCase(
+      description = "does not count a seed created yesterday, just before midnight",
+      riskingCases = Seq(tdAll.nextRiskingCaseSeed.afterStarted.makeCreatedAgo(Duration.ofHours(17))),
+      expectedCount = 0L
+    ),
+    CountTestCase(
+      description = "does not count a SentForRisking case created 10 days ago",
+      riskingCases = Seq(tdAll.riskingCaseLimitedCompany.afterSentForRisking),
+      expectedCount = 0L
+    ),
+    CountTestCase(
+      description = "counts the cases of two agents created today",
+      riskingCases = Seq(tdAll.nextRiskingCaseSeed.afterStarted, tdAll.riskingCaseSeedOfAnotherAgent.afterStarted),
+      expectedCount = 2L
+    ),
+    CountTestCase(
+      description = "counts only the case created today when another agent's case is older",
+      riskingCases = Seq(tdAll.riskingCaseSeed.afterStarted, tdAll.riskingCaseSeedOfAnotherAgent.afterStarted),
+      expectedCount = 1L
     )
   )
