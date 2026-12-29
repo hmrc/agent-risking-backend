@@ -24,7 +24,7 @@ import uk.gov.hmrc.agentriskingbackend.shared.testdata.TdTime
 
 import java.time.LocalDateTime
 
-trait TdEnsureRisking { dependencies: (TdTime & TdRiskingCaseTime) =>
+trait TdEnsureRisking { dependencies: (TdTime & TdRiskingCaseTime & TdRiskingCaseSeed) =>
 
   def reriskLastCompleted: LocalDateTime = dependencies.nowAsLocalDateTime.minusYears(1)
 
@@ -32,27 +32,50 @@ trait TdEnsureRisking { dependencies: (TdTime & TdRiskingCaseTime) =>
 
     val required: EnsureRiskingRequest = EnsureRiskingRequest(
       reriskStatus = Some(EtmpRiskingStatus.Required),
-      reriskLastCompleted = None
+      reriskLastCompleted = None,
+      utr = Some(dependencies.utr)
     )
 
     val pending: EnsureRiskingRequest = EnsureRiskingRequest(
       reriskStatus = Some(EtmpRiskingStatus.Pending),
-      reriskLastCompleted = None
+      reriskLastCompleted = None,
+      utr = Some(dependencies.utr)
     )
 
     val completed: EnsureRiskingRequest = EnsureRiskingRequest(
       reriskStatus = Some(EtmpRiskingStatus.Completed),
-      reriskLastCompleted = Some(dependencies.reriskLastCompleted)
+      reriskLastCompleted = Some(dependencies.reriskLastCompleted),
+      utr = Some(dependencies.utr)
     )
 
     val completedWithoutLastCompleted: EnsureRiskingRequest = EnsureRiskingRequest(
       reriskStatus = Some(EtmpRiskingStatus.Completed),
-      reriskLastCompleted = None
+      reriskLastCompleted = None,
+      utr = Some(dependencies.utr)
     )
 
     val withoutRiskingStatus: EnsureRiskingRequest = EnsureRiskingRequest(
       reriskStatus = None,
-      reriskLastCompleted = None
+      reriskLastCompleted = None,
+      utr = Some(dependencies.utr)
+    )
+
+    val requiredWithoutUtr: EnsureRiskingRequest = EnsureRiskingRequest(
+      reriskStatus = Some(EtmpRiskingStatus.Required),
+      reriskLastCompleted = None,
+      utr = None
+    )
+
+    val requiredWithChangedUtr: EnsureRiskingRequest = EnsureRiskingRequest(
+      reriskStatus = Some(EtmpRiskingStatus.Required),
+      reriskLastCompleted = None,
+      utr = Some(dependencies.changedUtr)
+    )
+
+    val completedWithoutUtr: EnsureRiskingRequest = EnsureRiskingRequest(
+      reriskStatus = Some(EtmpRiskingStatus.Completed),
+      reriskLastCompleted = Some(dependencies.reriskLastCompleted),
+      utr = None
     )
 
   object ensureRiskingResponse:

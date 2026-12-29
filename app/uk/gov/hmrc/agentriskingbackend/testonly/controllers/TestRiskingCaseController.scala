@@ -26,6 +26,7 @@ import uk.gov.hmrc.agentriskingbackend.repository.RiskingCaseRepo
 import uk.gov.hmrc.agentriskingbackend.services.EnsureRiskingService
 import uk.gov.hmrc.agentriskingbackend.services.RiskingCaseDeletionService
 import uk.gov.hmrc.agentriskingbackend.shared.*
+import uk.gov.hmrc.agentriskingbackend.shared.testdata.TestOnlyData
 import uk.gov.hmrc.play.bootstrap.backend.controller.BackendController
 
 import javax.inject.Inject
@@ -49,7 +50,11 @@ extends BackendController(cc):
     .default
     .async:
       implicit request =>
-        val ensureRiskingRequest = EnsureRiskingRequest(reriskStatus = None, reriskLastCompleted = None)
+        val ensureRiskingRequest = EnsureRiskingRequest(
+          reriskStatus = None,
+          reriskLastCompleted = None,
+          utr = Some(TestOnlyData.saUtr.asUtr)
+        )
         ensureRiskingService.processEnsureRiskingRequest(arn, ensureRiskingRequest)
           .map(ensureRiskingResponse =>
             Ok(Json.toJson(ensureRiskingResponse))

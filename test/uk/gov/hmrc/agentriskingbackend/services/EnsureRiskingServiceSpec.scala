@@ -159,9 +159,37 @@ extends ISpec:
       expectedRiskingCasesAfterRun = Seq(tdAll.nextRiskingCaseSeed.afterStarted)
     ),
     TestCase(
+      description = "answers not required for no case, ETMP REQUIRED, no UTR",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.requiredWithoutUtr,
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
+      expectedRiskingCasesAfterRun = Seq.empty
+    ),
+    TestCase(
+      description = "answers not required for no case, ETMP COMPLETED 366 days ago, no UTR",
+      riskingCasesBeforeRun = Seq.empty,
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.completedWithoutUtr.makeLastCompletedAgo(Duration.ofDays(366)),
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.notRequired,
+      expectedRiskingCasesAfterRun = Seq.empty
+    ),
+    TestCase(
       description = "answers subsequent time for a seed, ETMP REQUIRED",
       riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
       ensureRiskingRequest = tdAll.ensureRiskingRequest.required,
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
+    ),
+    TestCase(
+      description = "answers subsequent time for a seed, ETMP REQUIRED, no UTR",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.requiredWithoutUtr,
+      expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
+      expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
+    ),
+    TestCase(
+      description = "answers subsequent time for a seed, ETMP REQUIRED, a changed UTR",
+      riskingCasesBeforeRun = Seq(tdAll.riskingCaseSeed.afterStarted),
+      ensureRiskingRequest = tdAll.ensureRiskingRequest.requiredWithChangedUtr,
       expectedEnsureRiskingResponse = tdAll.ensureRiskingResponse.requiredForSubsequentTime,
       expectedRiskingCasesAfterRun = Seq(tdAll.riskingCaseSeed.afterStarted)
     ),

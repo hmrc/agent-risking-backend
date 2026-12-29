@@ -25,13 +25,10 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseForScottishPartnership
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseForSoleTrader
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
 import uk.gov.hmrc.agentriskingbackend.shared.StateOfAgreement
-import uk.gov.hmrc.agentriskingbackend.shared.Utr
 import uk.gov.hmrc.agentriskingbackend.shared.testdata.TdBase
 
 /** The seed after the agent has told us their business type: the same reference, ARN, creation date and due date. */
-trait TdRiskingCaseWithBusinessType { dependencies: (TdBase & TdRiskingCaseTime) =>
-
-  def utr: Utr = Utr("1234567895")
+trait TdRiskingCaseWithBusinessType { dependencies: (TdBase & TdRiskingCaseTime & TdRiskingCaseSeed) =>
 
   object riskingCaseLlp:
 

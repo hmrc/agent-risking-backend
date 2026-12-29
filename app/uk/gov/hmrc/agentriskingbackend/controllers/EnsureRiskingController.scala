@@ -22,7 +22,8 @@ import play.api.mvc.ControllerComponents
 import uk.gov.hmrc.agentriskingbackend.model.EnsureRiskingRequest
 import uk.gov.hmrc.agentriskingbackend.services.EnsureRiskingService
 import uk.gov.hmrc.agentriskingbackend.shared.Arn
-import uk.gov.hmrc.play.bootstrap.http.ErrorResponse
+import uk.gov.hmrc.agentriskingbackend.shared.SaUtr
+import uk.gov.hmrc.agentriskingbackend.shared.Utr
 
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -39,9 +40,14 @@ extends BackendController(cc):
     Action
       .async(parse.json[EnsureRiskingRequest]):
         implicit request =>
-          if (Arn.isValid(arn.value))
+          if (Arn.isValid(arn.value) && isValidUtr(request.body.utr))
             ensureRiskingService
               .processEnsureRiskingRequest(arn, request.body)
               .map(ensureRiskingResponse => Ok(Json.toJson(ensureRiskingResponse)))
           else
-            Future.successful(BadRequest(Json.toJson(ErrorResponse(BAD_REQUEST, "Invalid ARN"))))
+            Future.successful(BadRequest("Invalid ARN or UTR"))
+
+  private def isValidUtr(maybeUtr: Option[Utr]): Boolean =
+    maybeUtr match
+      case Some(utr) => SaUtr.isValid(utr.value)
+      case None => true // overseas
