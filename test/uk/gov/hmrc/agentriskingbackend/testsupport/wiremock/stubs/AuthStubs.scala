@@ -36,6 +36,16 @@ object AuthStubs:
     responseBody = responseBody
   )
 
+  def stubAuthoriseAsa(
+    responseBody: String = responseBodyForAsaAgent()
+  ): StubMapping = StubMaker.make(
+    httpMethod = StubMaker.HttpMethod.POST,
+    urlPattern = wm.urlMatching("/auth/authorise"),
+    requestBody = Some(expectedRequestBodyAsa),
+    responseStatus = Status.OK,
+    responseBody = responseBody
+  )
+
   def verifyAuthorise(count: Int = 1): Unit = StubMaker.verify(
     httpMethod = StubMaker.HttpMethod.POST,
     urlPattern = wm.urlMatching("/auth/authorise"),
@@ -63,6 +73,79 @@ object AuthStubs:
          "internalId": "${internalUserId.value}"
        }
        """
+
+  val responseBodyForAgentWithoutEnrolment: String =
+    // language=JSON
+    """
+       {
+         "affinityGroup": "Agent",
+         "allEnrolments": [],
+         "credentialRole": "User"
+       }
+       """
+
+  val responseBodyForAgentWithEnrolmentNotActivated: String =
+    // language=JSON
+    s"""
+       {
+         "affinityGroup": "Agent",
+         "allEnrolments": [
+           {
+             "key": "HMRC-AS-AGENT",
+             "identifiers": [
+               {
+                 "key": "AgentReferenceNumber",
+                 "value": "${TdAll.tdAll.arn.value}"
+               }
+             ],
+             "state": "NotYetActivated"
+           }
+         ],
+         "credentialRole": "User"
+       }
+       """
+
+  val responseBodyForAssistant: String =
+    // language=JSON
+    s"""
+       {
+         "affinityGroup": "Agent",
+         "allEnrolments": [
+           {
+             "key": "HMRC-AS-AGENT",
+             "identifiers": [
+               {
+                 "key": "AgentReferenceNumber",
+                 "value": "${TdAll.tdAll.arn.value}"
+               }
+             ],
+             "state": "Activated"
+           }
+         ],
+         "credentialRole": "Assistant"
+       }
+       """
+
+  private val expectedRequestBodyAsa: StringValuePattern = wm.equalToJson(
+    // language=JSON
+    """
+    {
+      "authorise": [
+        {
+          "authProviders": [
+            "GovernmentGateway"
+          ]
+        },
+        {
+          "affinityGroup": "Agent"
+        }
+      ],
+      "retrieve": [
+        "allEnrolments"
+      ]
+    }
+    """
+  )
 
   private val expectedRequestBodyAgent: StringValuePattern = wm.equalToJson(
     // language=JSON

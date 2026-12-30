@@ -29,6 +29,7 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCase
 import uk.gov.hmrc.common.shared.util.SafeEquals.===
 import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
 import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AgentServicesAccountStubs
+import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AuthStubs
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
 import uk.gov.hmrc.http.HttpReads.Implicits.given
 import uk.gov.hmrc.http.HttpResponse
@@ -51,6 +52,7 @@ extends ControllerSpec:
   "ensureRisking creates one case and answers required for the first time only once, when many calls for the same agent arrive together" in:
     given Request[?] = tdAll.backendRequest
     val numberOfCalls: Int = 20
+    AuthStubs.stubAuthoriseAsa()
     AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
 
     val responses: Seq[HttpResponse] =
@@ -71,3 +73,4 @@ extends ControllerSpec:
     ensureRiskingResponses.count(_.riskingDecision === RiskingDecision.RequiredForSubsequentTime) shouldBe numberOfCalls - 1
     ensureRiskingResponses.map(_.riskingSubmissionDueDate).distinct shouldBe Seq(Some(tdAll.nextRiskingSubmissionDueDate))
     riskingCasesInMongo().map(_.arn) shouldBe Seq(tdAll.arn)
+    AuthStubs.verifyAuthorise(count = numberOfCalls)

@@ -29,6 +29,7 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReferenceGenerator
 import uk.gov.hmrc.agentriskingbackend.testsupport.ControllerSpec
 import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AgentServicesAccountStubs
+import uk.gov.hmrc.agentriskingbackend.testsupport.wiremock.stubs.AuthStubs
 import uk.gov.hmrc.agentriskingbackend.util.RequestSupport.hc
 import uk.gov.hmrc.http.HttpReads.Implicits.given
 import uk.gov.hmrc.http.HttpResponse
@@ -56,6 +57,7 @@ extends ControllerSpec:
   "ensureRisking returns OK with required for a subsequent time and the stored due date, when another request created the agent's case in the meantime" in:
     given Request[?] = tdAll.backendRequest
     riskingCasesInMongo() shouldBe Seq.empty withClue "sanity check"
+    AuthStubs.stubAuthoriseAsa()
     AgentServicesAccountStubs.stubSetAgentRecordReriskStatus()
 
     val response: HttpResponse =
@@ -69,3 +71,4 @@ extends ControllerSpec:
     response.json.as[EnsureRiskingResponse] shouldBe tdAll.ensureRiskingResponse.requiredForSubsequentTime
     riskingCasesInMongo() shouldBe Seq(tdAll.riskingCaseSeed.afterStarted)
     AgentServicesAccountStubs.verifySetAgentRecordReriskStatus()
+    AuthStubs.verifyAuthorise()
