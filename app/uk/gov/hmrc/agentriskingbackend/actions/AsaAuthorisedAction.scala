@@ -69,7 +69,9 @@ with RequestAwareLogging:
             ),
             request = request
           )))
-        case None => Future.successful(Left(Forbidden))
+        case None =>
+          logger.warn(s"User logged in without an active ${appConfig.hmrcAsAgentEnrolment.key} enrolment")
+          Future.successful(Left(Forbidden))
 
   private given ExecutionContext = cc.executionContext
   override protected def executionContext: ExecutionContext = cc.executionContext
