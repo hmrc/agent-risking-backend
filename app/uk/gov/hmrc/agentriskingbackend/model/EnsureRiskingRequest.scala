@@ -19,13 +19,15 @@ package uk.gov.hmrc.agentriskingbackend.model
 import play.api.libs.json.Json
 import play.api.libs.json.OFormat
 import play.api.libs.json.Reads
+import uk.gov.hmrc.agentriskingbackend.shared.Utr
 
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 final case class EnsureRiskingRequest(
   reriskStatus: Option[EtmpRiskingStatus],
-  reriskLastCompleted: Option[LocalDateTime]
+  reriskLastCompleted: Option[LocalDateTime],
+  utr: Option[Utr]
 )
 
 object EnsureRiskingRequest:

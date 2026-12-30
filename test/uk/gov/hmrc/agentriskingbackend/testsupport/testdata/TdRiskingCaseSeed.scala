@@ -20,18 +20,22 @@ import uk.gov.hmrc.agentriskingbackend.shared.Arn
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
+import uk.gov.hmrc.agentriskingbackend.shared.Utr
 import uk.gov.hmrc.agentriskingbackend.shared.testdata.TdBase
 
 trait TdRiskingCaseSeed { dependencies: (TdBase & TdRiskingCaseTime) =>
 
   def nextRiskingCaseReference: RiskingCaseReference = RiskingCaseReference("RISREF234")
   def arnOfAnotherAgent: Arn = Arn("TARN0000002")
+  def utr: Utr = Utr("1234567895")
+  def changedUtr: Utr = Utr("9876543210")
 
   object riskingCaseSeed:
 
     val afterStarted: RiskingCaseSeed = RiskingCaseSeed(
       riskingCaseReference = dependencies.riskingCaseReference,
       arn = dependencies.arn,
+      utr = dependencies.utr,
       createdAt = dependencies.riskingCaseCreatedAt,
       riskingCaseState = RiskingCaseState.Started,
       riskingSubmissionDueDate = dependencies.riskingSubmissionDueDate
@@ -42,6 +46,7 @@ trait TdRiskingCaseSeed { dependencies: (TdBase & TdRiskingCaseTime) =>
     val afterStarted: RiskingCaseSeed = RiskingCaseSeed(
       riskingCaseReference = dependencies.nextRiskingCaseReference,
       arn = dependencies.arn,
+      utr = dependencies.utr,
       createdAt = dependencies.nextRiskingCaseCreatedAt,
       riskingCaseState = RiskingCaseState.Started,
       riskingSubmissionDueDate = dependencies.nextRiskingSubmissionDueDate

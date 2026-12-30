@@ -30,6 +30,7 @@ import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReference
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseReferenceGenerator
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseSeed
 import uk.gov.hmrc.agentriskingbackend.shared.RiskingCaseState
+import uk.gov.hmrc.agentriskingbackend.shared.Utr
 import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogger
 import uk.gov.hmrc.agentriskingbackend.util.RequestAwareLogging
 import uk.gov.hmrc.agentriskingbackend.util.RiskingSubmissionDueDateHelper
@@ -63,18 +64,18 @@ extends RequestAwareLogging:
     for
       maybeRiskingCase: Option[RiskingCase] <- findRiskingCase(arn, ensureRiskingRequest)
       ensureRiskingResponse <-
-        maybeRiskingCase match
+        (maybeRiskingCase, ensureRiskingRequest.utr) match
           // If there is a risking case, its state decides the answer
-          case Some(riskingCase) => Future.successful(makeEnsureRiskingResponseForRiskingCase(riskingCase))
+          case (Some(riskingCase), _) => Future.successful(makeEnsureRiskingResponse(riskingCase))
           // If there is no risking case in the repo, we check that the agent is selected for risking and if
           // so we create a risking case and set the upstream ETMP status to pending
-          case None if isSelectedForRisking(ensureRiskingRequest) =>
-            for
-              ensureRiskingResponse <- createRiskingCase(arn)
-              _ <- agentRecordService.setReriskingStatusPending
-            yield ensureRiskingResponse
-          // Otherwise there is no risking case so we return not required
-          case None => Future.successful(notRequired)
+          case (None, Some(utr)) if isRiskingRequired(ensureRiskingRequest) => createRiskingCaseAndSetPending(arn, utr)
+          // Risking is required but the agent has no UTR (overseas), so we do not create a risking case
+          case (None, None) if isRiskingRequired(ensureRiskingRequest) =>
+            logger.info(s"Risking case not created for ${arn.value}: no UTR in the request")
+            Future.successful(notRequired)
+          // Otherwise risking is not required
+          case (None, _) => Future.successful(notRequired)
       _ = logger.info(ensureRiskingLogMessage(
         arn,
         ensureRiskingRequest,
@@ -91,7 +92,7 @@ extends RequestAwareLogging:
     .andThen:
       case Success(maybeRiskingCase) => maybeRiskingCase.filter(_.riskingCaseState.isInProgress).logIntegrityBreach(arn, ensureRiskingRequest)
 
-  private def makeEnsureRiskingResponseForRiskingCase(riskingCase: RiskingCase): EnsureRiskingResponse =
+  private def makeEnsureRiskingResponse(riskingCase: RiskingCase): EnsureRiskingResponse =
     riskingCase.riskingCaseState match
       case RiskingCaseState.Started => requiredForSubsequentTime(riskingCase)
       case RiskingCaseState.SentForRisking => notRequired
@@ -109,10 +110,12 @@ extends RequestAwareLogging:
   ): String =
     val lastCompleted: String = ensureRiskingRequest.reriskLastCompleted.fold("missing")(_.toString)
     val etmpDescription: String = s"ETMP risking status ${etmpRiskingStatusKey(ensureRiskingRequest)}, last completed $lastCompleted"
+    val utrPresence: String = ensureRiskingRequest.utr.fold("missing")(_ => "present")
     val riskingCaseState: String = maybeRiskingCase.fold("none")(_.riskingCaseState.toString)
-    s"Ensure risking for ${arn.value}: $etmpDescription, risking case $riskingCaseState, decision ${ensureRiskingResponse.riskingDecision.key}"
+    val riskingDecisionKey: String = ensureRiskingResponse.riskingDecision.key
+    s"Ensure risking for ${arn.value}: $etmpDescription, UTR $utrPresence, risking case $riskingCaseState, decision $riskingDecisionKey"
 
-  private def isSelectedForRisking(ensureRiskingRequest: EnsureRiskingRequest): Boolean =
+  private def isRiskingRequired(ensureRiskingRequest: EnsureRiskingRequest): Boolean =
     ensureRiskingRequest.reriskStatus match
       case Some(EtmpRiskingStatus.Required) => true
       case Some(EtmpRiskingStatus.Pending) => false
@@ -128,9 +131,25 @@ extends RequestAwareLogging:
           .isBefore(Instant.now(clock).atZone(AppConfig.zoneId).toLocalDate)
       case None => true
 
-  private def createRiskingCase(arn: Arn)(using RequestHeader): Future[EnsureRiskingResponse] =
+  private def createRiskingCaseAndSetPending(
+    arn: Arn,
+    utr: Utr
+  )(using RequestHeader): Future[EnsureRiskingResponse] =
+    for
+      ensureRiskingResponse <- createRiskingCase(arn, utr)
+      _ <- agentRecordService.setReriskingStatusPending
+    yield ensureRiskingResponse
+
+  private def createRiskingCase(
+    arn: Arn,
+    utr: Utr
+  )(using RequestHeader): Future[EnsureRiskingResponse] =
     val riskingCaseReference: RiskingCaseReference = riskingCaseReferenceGenerator.generateRiskingCaseReference()
-    val riskingCaseSeed: RiskingCaseSeed = makeRiskingCaseSeed(arn, riskingCaseReference)
+    val riskingCaseSeed: RiskingCaseSeed = makeRiskingCaseSeed(
+      arn,
+      utr,
+      riskingCaseReference
+    )
     riskingCaseRepo
       .upsert(riskingCaseSeed)
       .map: _ =>
@@ -142,16 +161,18 @@ extends RequestAwareLogging:
           riskingCaseRepo
             .findByArn(arn)
             .map(_.getOrThrowExpectedDataMissing(s"risking case for ${arn.value}"))
-            .map(makeEnsureRiskingResponseForRiskingCase)
+            .map(makeEnsureRiskingResponse)
 
   private def makeRiskingCaseSeed(
     arn: Arn,
+    utr: Utr,
     riskingCaseReference: RiskingCaseReference
   ): RiskingCaseSeed =
     val createdAt: Instant = Instant.now(clock)
     RiskingCaseSeed(
       riskingCaseReference = riskingCaseReference,
       arn = arn,
+      utr = utr,
       createdAt = createdAt,
       riskingCaseState = RiskingCaseState.Started,
       riskingSubmissionDueDate = RiskingSubmissionDueDateHelper.makeRiskingSubmissionDueDate(createdAt, appConfig.maxDaysToCompleteCheckAndUpdateDetails)

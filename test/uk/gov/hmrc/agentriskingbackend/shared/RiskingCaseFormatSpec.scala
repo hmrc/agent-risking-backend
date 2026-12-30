@@ -49,6 +49,7 @@ extends UnitSpec:
       """{
         |  "riskingCaseReference": "RISREF123",
         |  "arn": "TARN0000001",
+        |  "utr": "1234567895",
         |  "createdAt": "2059-11-15T16:33:51.880Z",
         |  "riskingCaseState": "Started",
         |  "riskingSubmissionDueDate": "2059-12-15",
