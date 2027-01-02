@@ -27,10 +27,14 @@ import javax.inject.Singleton
 @Singleton
 class Actions @Inject() (
   actionBuilder: DefaultActionBuilder,
-  authorisedAction: AuthorisedAction
+  authorisedAction: AuthorisedAction,
+  asaAuthorisedAction: AsaAuthorisedAction
 ):
 
   val default: ActionBuilder[Request, AnyContent] = actionBuilder
 
   val authorised: ActionBuilder[AuthorisedRequest, AnyContent] = default
     .andThen(authorisedAction)
+
+  val asaAuthorised: ActionBuilder[AsaAuthorisedRequest, AnyContent] = default
+    .andThen(asaAuthorisedAction)

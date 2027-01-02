@@ -19,6 +19,7 @@ package uk.gov.hmrc.agentriskingbackend.config
 import javax.inject.Inject
 import javax.inject.Singleton
 import play.api.Configuration
+import uk.gov.hmrc.auth.core.Enrolment
 import uk.gov.hmrc.play.bootstrap.config.ServicesConfig
 
 import java.time.ZoneId
@@ -40,3 +41,5 @@ class AppConfig @Inject() (
   val hipBaseUrl: String = servicesConfig.baseUrl("hip")
   val hipAuthToken: String = servicesConfig.getString("microservice.services.hip.authorization-token")
   val agentServicesAccountBaseUrl: String = servicesConfig.baseUrl("agent-services-account")
+
+  val hmrcAsAgentEnrolment: Enrolment = Enrolment(key = "HMRC-AS-AGENT")
